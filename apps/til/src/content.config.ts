@@ -4,7 +4,7 @@ import { entryId } from './entries'
 
 const notes = defineCollection({
   loader: glob({
-    base: '../../content/til',
+    base: 'src/content/notes',
     pattern: '*.md',
     generateId: ({ entry }) => entryId(entry),
   }),

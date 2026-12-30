@@ -18,10 +18,10 @@ it('creates a body-only UTC note and one compressed attachment per referenced im
   })
   expect(note.files.size).toBe(2)
   const embedded = '![Diagram](./attachments/2026-12-31-2205-1.png)'
-  expect(note.files.get('content/til/12-31-2026 22:05.md')?.toString()).toBe(
+  expect(note.files.get('apps/til/src/content/notes/12-31-2026 22:05.md')?.toString()).toBe(
     `**Example**\n\n${embedded}\n\n${embedded}\n\n\`${image}\`\n`,
   )
-  const data = note.files.get('content/til/attachments/2026-12-31-2205-1.png')
+  const data = note.files.get('apps/til/src/content/notes/attachments/2026-12-31-2205-1.png')
   expect(data?.length).toBeLessThan(png.length)
   expect(await sharp(data).metadata()).toMatchObject({ format: 'png', width: 200, height: 100 })
 })
@@ -32,7 +32,7 @@ it.each(['gif', 'webp'] as const)('keeps both frames of an animated %s', async f
   })
   const input = await frames[format]({ delay: [100, 200], loop: 0 }).toBuffer()
   const note = await prepareTil(image, now, () => Promise.resolve(input))
-  const data = note.files.get(`content/til/attachments/2026-12-31-2205-1.${format}`)
+  const data = note.files.get(`apps/til/src/content/notes/attachments/2026-12-31-2205-1.${format}`)
   expect(await sharp(data, { animated: true }).metadata()).toMatchObject({
     format,
     pages: 2,

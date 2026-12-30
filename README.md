@@ -9,7 +9,7 @@
 
 ## How the sites fit together
 
-Both public sites start with Markdown. The [main website](apps/website/) keeps its [articles](apps/website/src/content/articles/) alongside the site code. The [Things I learned app](apps/til/) reads [notes](content/til/) from a separate folder, using each filename as the entry’s date and time.
+Both public sites keep Markdown alongside their code. The [main website](apps/website/) stores [articles](apps/website/src/content/articles/) and the [Things I learned app](apps/til/) stores [notes](apps/til/src/content/notes/). Each note’s filename gives its date and time.
 
 The sites share a [Markdown renderer](packages/content/src/markdown.ts) for math, heading links, and embedded previews, and a [design package](packages/design/) for typography and layout. Articles can also include interactive examples that run in the browser.
 

@@ -209,7 +209,7 @@ describe('admin session', () => {
     expect((await post({ action: 'uploadImage', id: '../file', size: 15 })).status).toBe(400)
     const preview = await post(note)
     expect(preview.headers.get('cache-control')).toBe('private, no-store')
-    expect(await preview.text()).toContain('content/til/')
+    expect(await preview.text()).toContain('apps/til/src/content/notes/')
   })
 
   it('answers 404, never cached, for any other path', async () => {

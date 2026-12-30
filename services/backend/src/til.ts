@@ -48,7 +48,8 @@ export async function prepareTil(
   const iso = now.toISOString()
   const minute = `${iso.slice(0, 10)}-${iso.slice(11, 16).replace(':', '')}`
   const stamp = `${iso.slice(5, 10)}-${iso.slice(0, 4)} ${iso.slice(11, 16)}`
-  const path = `content/til/${stamp}.md`
+  const notesDir = 'apps/til/src/content/notes'
+  const path = `${notesDir}/${stamp}.md`
   const files = new Map<string, Buffer>()
   const refs = imageRefs(markdown)
   let bytes = 0
@@ -64,7 +65,7 @@ export async function prepareTil(
     const name = `${minute}-${paths.size + 1}.${ext}`
     // Astro leaves BMP imports unresolved. Serve those bytes as a static asset.
     paths.set(id, `${ext === 'bmp' ? '' : '.'}/attachments/${name}`)
-    files.set(`${ext === 'bmp' ? 'apps/til/public' : 'content/til'}/attachments/${name}`, data)
+    files.set(`${ext === 'bmp' ? 'apps/til/public' : notesDir}/attachments/${name}`, data)
   }
   for (const { from, to, id } of refs.reverse()) {
     markdown = markdown.slice(0, from) + paths.get(id) + markdown.slice(to)

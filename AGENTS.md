@@ -21,7 +21,7 @@
 
 ### TIL notes
 
-- Every note in [content/til/](content/til/) is public. Write only the Markdown body, without frontmatter. Name new files `MM-DD-YYYY HH:mm.md` in UTC, one entry per minute. Display timestamps as written. For example, `02-26-2025 13:57.md` appears in `/archive/2025-02`.
+- Every note in [apps/til/src/content/notes/](apps/til/src/content/notes/) is public. Write only the Markdown body, without frontmatter. Name new files `MM-DD-YYYY HH:mm.md` in UTC, one entry per minute. Display timestamps as written. For example, `02-26-2025 13:57.md` appears in `/archive/2025-02`.
 - Link images with relative paths such as `./attachments/diagram.png`. Keep the six latest notes in full on the homepage and all months in `/archive`.
 
 ### Shared Markdown
