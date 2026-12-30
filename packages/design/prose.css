@@ -60,6 +60,11 @@
 .prose blockquote {
   padding-inline-start: 2ch;
   border-inline-start: 2px solid var(--secondary);
+  font-style: italic;
+}
+
+.prose blockquote em {
+  font-style: normal;
 }
 
 .prose hr {
