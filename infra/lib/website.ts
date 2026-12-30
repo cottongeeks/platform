@@ -78,6 +78,8 @@ export class Website extends Stack {
     })
 
     const secret = new CfnSecret(this, 'AdminSessionSecret', {
+      // Match the deployment role's stack-specific Secrets Manager permission.
+      name: `${this.stackName}-AdminSessionSecret`,
       generateSecretString: { passwordLength: 64, excludePunctuation: true },
     })
     const admin = new lambda.WebFunction(this, 'Admin', {
