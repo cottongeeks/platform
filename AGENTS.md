@@ -14,7 +14,7 @@ npm run build          # Static build into dist/, every page as an HTML file
 npm run preview        # Serve dist/ locally
 npm run admin          # Run the admin server (HOST/PORT, default localhost:4322)
 npm run lint           # astro sync + oxlint (type-aware, via tsgolint)
-npm run typecheck      # Website (TS 7, including Markdown) and infra (TS 5)
+npm run typecheck      # Website (including Markdown) and infra
 npm test               # Vitest and CDK assertions
 npm run synth          # Generate the beta CloudFormation template without deploying
 npm run fmt            # oxfmt

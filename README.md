@@ -3,7 +3,7 @@
 This repository publishes [beta.cottongeeks.com](https://beta.cottongeeks.com). The [original repository](https://github.com/cottongeeks/cottongeeks.com) still publishes production and owns the cutover separately.
 
 - `apps/website/` contains the static Astro site, including the Markdown in `src/content/articles/`. The admin stub runs locally only.
-- `infra/` contains the TypeScript CDK app for beta. The website uses TypeScript 7 and CDK uses 5.9. Each workspace runs its own compiler against its own configuration.
+- `infra/` contains the CDK app for beta. Both workspaces use TypeScript 7, each with its own dependency range and configuration.
 
 ## Local development
 
