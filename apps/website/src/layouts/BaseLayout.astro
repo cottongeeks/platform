@@ -4,17 +4,16 @@ import Nav from '../components/Nav.astro'
 
 interface Props {
   title: string
-  backlinkToArticles?: boolean
 }
 
-const { title, backlinkToArticles } = Astro.props
+const { title } = Astro.props
 
 const currentYear = new Date().getFullYear()
 const copyrightYear = currentYear === 2025 ? '2025' : `2025-${currentYear}`
 ---
 
 <!doctype html>
-<html lang="en" data-webtui-theme="catppuccin-mocha">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -27,12 +26,16 @@ const copyrightYear = currentYear === 2025 ? '2025' : `2025-${currentYear}`
     <!-- for additional head content -->
     <slot name="head" />
   </head>
-  <body>
-    <main class="mx-auto max-w-3xl">
-      <Nav backlinkToArticles={backlinkToArticles} />
+  <body class="page">
+    <Nav />
+    <main>
+      <header class="masthead">
+        <h1>{title}</h1>
+        <slot name="metadata" />
+      </header>
       <slot />
     </main>
-    <footer class="footer">© {copyrightYear} cottongeeks llc. all rights reserved.</footer>
+    <footer class="site-footer">© {copyrightYear} cottongeeks llc. all rights reserved.</footer>
     <script src="../scripts/anchor-links.ts"></script>
   </body>
 </html>

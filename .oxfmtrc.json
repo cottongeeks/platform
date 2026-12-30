@@ -9,9 +9,6 @@
   "arrowParens": "avoid",
   "endOfLine": "lf",
   "bracketSameLine": false,
-  "sortTailwindcss": {
-    "stylesheet": "./apps/website/src/styles/articles.css"
-  },
   "ignorePatterns": [
     "**/dist",
     "**/cdk.out",

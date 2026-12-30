@@ -1,137 +1,65 @@
-@layer base, utils, components;
-@import 'tailwindcss';
-@import '@webtui/css/base.css';
-@import '@webtui/css/components/typography.css';
-@import '@webtui/theme-catppuccin';
+@import '@cottongeeks/design';
 
-@layer base {
-  :root {
-    --line-height: 1.5;
-    --font-size: 20px;
-    /* Keep the short index aligned with articles that need a scrollbar. */
-    scrollbar-gutter: stable;
-  }
+.site-bar span {
+  color: var(--accent);
 }
 
-.nav-header {
-  margin-top: 1lh;
-}
-
-.nav-content {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-}
-
-.nav-left {
-  justify-self: start;
-}
-
-.nav-brand {
-  justify-self: center;
-}
-
-.nav-brand a {
+.entry h2 a:not(:hover) {
+  color: var(--secondary);
   text-decoration: none;
-  color: inherit;
 }
 
-.nav-links {
-  display: flex;
-  gap: 1ch;
-  justify-self: end;
+.entry p {
+  color: var(--text);
+  margin-top: 0.5lh;
 }
 
-.nav-links a {
-  display: grid;
-  align-items: center;
-  height: 1lh;
-}
-
-.nav-left a,
-.nav-links a {
-  text-decoration: none;
-  color: inherit;
-}
-
-main {
-  display: flex;
-  flex-direction: column;
-  gap: 1lh;
-}
-
-@media (max-width: 768px) {
-  main {
-    padding-left: 1ch;
-    padding-right: 1ch;
-  }
-}
-
-a:hover {
-  opacity: 0.7;
-}
-
-/* Header prefixes in markdown style */
-h1::before {
-  content: '# ';
-}
-
-h2::before {
-  content: '## ';
-}
-
-h3::before {
-  content: '### ';
-}
-
-h4::before {
-  content: '#### ';
-}
-
-h5::before {
-  content: '##### ';
-}
-
-h6::before {
-  content: '###### ';
-}
-
-pre {
-  padding: 1lh 1ch;
+main > :last-child:not(.entry) {
+  margin-bottom: 2lh;
 }
 
 .toast {
   position: fixed;
-  top: 2ch;
+  top: 1lh;
   right: 2ch;
-  background: var(--webtui-color-bg-accent);
-  color: var(--webtui-color-text);
-  padding: 1ch 2ch;
-  border-radius: 0.5ch;
-  border: 1px solid var(--webtui-color-border);
+  background: var(--surface);
+  padding: 0.5lh 2ch;
+  border: 1px solid var(--rule);
   opacity: 0;
-  transform: translateY(-1ch);
-  transition: all 0.3s ease;
-  z-index: 1000;
-  font-family: var(--webtui-font-mono);
-  font-size: 0.875rem;
-  max-width: 20ch;
-  word-wrap: break-word;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
 }
 
 .toast.show {
   opacity: 1;
-  transform: translateY(0);
 }
 
-.footer {
-  text-align: center;
-  margin-top: 2lh;
-  margin-bottom: 2lh;
-  opacity: 0.3;
-}
-
-/* Where the browser mounts a component tag's component, as its own block. */
 cg-component {
   display: block;
+}
+
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 2ch;
+}
+
+.counter output {
+  min-width: 3ch;
+  text-align: center;
+}
+
+.counter button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  width: 2lh;
+  height: 2lh;
+  cursor: pointer;
+}
+
+.counter button:hover {
+  color: var(--paper);
+  background: var(--link);
 }

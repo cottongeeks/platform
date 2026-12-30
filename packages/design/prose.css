@@ -1,0 +1,102 @@
+.prose {
+  color: var(--text);
+}
+
+/* Keep the rhythm at block boundaries, including inside loose lists and quotes. */
+:is(.prose, .prose li, .prose blockquote) > * + * {
+  margin-block-start: 1lh;
+}
+
+.prose :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-block-start: 1lh;
+  text-wrap: pretty;
+}
+
+.prose h2 {
+  color: var(--secondary);
+}
+.prose h3 {
+  color: var(--subheading, #f9e2af);
+}
+.prose h4 {
+  color: var(--subheading, #a6e3a1);
+}
+.prose h5 {
+  color: var(--subheading, #89b4fa);
+}
+.prose h6 {
+  color: var(--subheading, #b4befe);
+}
+
+.prose h2::before {
+  content: '## ' / '';
+}
+.prose h3::before {
+  content: '### ' / '';
+}
+.prose h4::before {
+  content: '#### ' / '';
+}
+.prose h5::before {
+  content: '##### ' / '';
+}
+.prose h6::before {
+  content: '###### ' / '';
+}
+
+.prose :is(ul, ol) {
+  padding-inline-start: 3ch;
+}
+
+.prose ul {
+  list-style-type: '- ';
+  padding-inline-start: 2ch;
+}
+
+.prose li > :is(ul, ol) {
+  margin-block-start: 0;
+}
+
+.prose blockquote {
+  padding-inline-start: 2ch;
+  border-inline-start: 2px solid var(--secondary);
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.prose :is(pre, code) {
+  font: inherit;
+}
+
+.prose :not(pre) > code {
+  color: var(--code, var(--accent));
+  background: var(--surface);
+  padding-inline: 0.5ch;
+}
+
+.prose pre {
+  background: var(--surface);
+  padding: 1lh 2ch;
+  overflow-x: auto;
+}
+
+.prose table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  overflow-wrap: normal;
+}
+
+.prose :is(th, td) {
+  padding: 0.5lh 1ch;
+  border-bottom: 1px solid var(--rule);
+}

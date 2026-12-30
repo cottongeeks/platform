@@ -13,8 +13,8 @@
     "admin": "npm run dev -w apps/admin",
     "build": "npm run build -w apps/website",
     "synth": "npm run synth -w infra",
-    "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test --workspaces",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
     "lint": "npm run sync -w apps/website && oxlint",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check"

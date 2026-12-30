@@ -1,32 +1,29 @@
 ---
 import GitHub from '@primer/octicons/build/svg/mark-github-16.svg'
 import Rss from '@primer/octicons/build/svg/rss-16.svg'
-
-interface Props {
-  backlinkToArticles?: boolean
-}
-
-const { backlinkToArticles = false } = Astro.props
 ---
 
-<header class="nav-header">
-  <div class="nav-content">
-    <div class="nav-left">{backlinkToArticles && <a href="/articles">←</a>}</div>
-    <div class="nav-brand">
-      <a href="/">cottongeeks &lt;/&gt;</a>
-    </div>
-    <div class="nav-links">
-      <a
-        href="https://github.com/cottongeeks"
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="GitHub"
-      >
-        <GitHub width="1em" height="1em" fill="currentColor" aria-hidden="true" />
-      </a>
-      <a href="/rss.xml" target="_blank" rel="noopener noreferrer" aria-label="RSS feed">
-        <Rss width="1em" height="1em" fill="currentColor" aria-hidden="true" />
-      </a>
-    </div>
-  </div>
+<header class="site-bar">
+  <a href="/">
+    cottongeeks <span aria-hidden="true">&lt;/&gt;</span>
+  </a>
+  <nav aria-label="Main">
+    <a
+      href="/articles"
+      aria-current={Astro.url.pathname.startsWith('/articles') ? 'location' : undefined}
+    >
+      Articles
+    </a>
+    <a
+      href="https://github.com/cottongeeks"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="GitHub"
+    >
+      <GitHub width="1em" height="1em" fill="currentColor" aria-hidden="true" />
+    </a>
+    <a href="/rss.xml" target="_blank" rel="noopener noreferrer" aria-label="RSS feed">
+      <Rss width="1em" height="1em" fill="currentColor" aria-hidden="true" />
+    </a>
+  </nav>
 </header>

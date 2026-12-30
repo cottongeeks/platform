@@ -1,5 +1,6 @@
 ---
 import '@cottongeeks/content/markdown.css'
+import '@cottongeeks/design/prose.css'
 import { type ArticleFrontmatter, articlePath, formatArticleDate } from '@cottongeeks/content'
 import BaseLayout from './BaseLayout.astro'
 
@@ -11,7 +12,7 @@ const { article } = Astro.props
 const articleUrl = new URL(articlePath(article), Astro.site).href
 ---
 
-<BaseLayout title={article.title} backlinkToArticles={true}>
+<BaseLayout title={article.title}>
   <!-- Meta tags for social sharing -->
   <meta slot="head" name="description" content={article.description} />
   <meta slot="head" property="og:type" content="article" />
@@ -26,12 +27,10 @@ const articleUrl = new URL(articlePath(article), Astro.site).href
   <meta slot="head" property="og:url" content={articleUrl} />
   <meta slot="head" name="twitter:card" content="summary_large_image" />
 
-  <h1>
-    {/* Explicit space: Astro 7's default compressHTML: 'jsx' drops the line break here. */}
-    {article.title}{' '}
-    <time class="text-gray-500" datetime={article.date.toISOString()}>
-      {formatArticleDate(article.date)}
-    </time>
-  </h1>
-  <slot />
+  <time slot="metadata" datetime={article.date.toISOString()}>
+    {formatArticleDate(article.date)}
+  </time>
+  <article class="prose">
+    <slot />
+  </article>
 </BaseLayout>

@@ -23,8 +23,7 @@ The static site and its content belong in `apps/website/`. Paths in this section
 
 ### Styling
 
-- Match the terminal look with WebTUI. Use Context7 for Tailwind CSS 4 and WebTUI docs and the WebTUI GitMCP server for examples under `web/`.
-- Set text margins and padding in `src/styles/articles.css` using `ch` and `lh`. Use Tailwind spacing utilities only on divs.
+- Keep shared typography and layout in `@cottongeeks/design` and site-specific artwork and palette overrides in each app. Use plain CSS with `ch` for horizontal spacing and `lh` for vertical rhythm.
 
 ### Astro upgrades
 

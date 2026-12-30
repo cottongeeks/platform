@@ -1,4 +1,3 @@
-import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 import oxlint from 'vite-plugin-oxlint'
 import { articleMarkdown } from './src/markdown/processor'
@@ -19,7 +18,6 @@ export default defineConfig({
   devToolbar: { enabled: false },
   vite: {
     plugins: [
-      tailwindcss(),
       // Lint with oxlint on dev server start and on every HMR update. Dev-only: during
       // `astro build` the plugin would run once per internal Vite build, the first time
       // before content types are generated; `npm run lint` is the gate for CI instead.

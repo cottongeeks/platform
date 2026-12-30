@@ -12,8 +12,6 @@ const CounterMessage = UiSchema.TaggedEnum({
   ClickedIncrement: {},
 })
 
-const buttonClass = 'rounded bg-gray-700 px-4 py-2 text-white hover:bg-gray-600'
-
 export const Counter = Html.component({
   name: 'Counter',
   props: CounterProps,
@@ -27,19 +25,17 @@ export const Counter = Html.component({
   },
   view: (h, model) =>
     h.div
-      .class('flex items-center gap-4 rounded-lg border border-gray-700 bg-gray-800 p-4')
+      .class('counter')
       .children(
         h.button
           .attr('type', 'button')
           .attr('aria-label', 'Decrement')
-          .class(buttonClass)
           .on('click', CounterMessage.ClickedDecrement())
           .children('-'),
-        h.output.class('text-xl font-medium text-white').children(String(model.count)),
+        h.output.children(String(model.count)),
         h.button
           .attr('type', 'button')
           .attr('aria-label', 'Increment')
-          .class(buttonClass)
           .on('click', CounterMessage.ClickedIncrement())
           .children('+'),
       ),

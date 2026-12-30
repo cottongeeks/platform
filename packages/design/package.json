@@ -1,0 +1,8 @@
+{
+  "name": "@cottongeeks/design",
+  "private": true,
+  "exports": {
+    ".": "./index.css",
+    "./prose.css": "./prose.css"
+  }
+}
