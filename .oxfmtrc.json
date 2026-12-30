@@ -9,6 +9,12 @@
   "arrowParens": "avoid",
   "endOfLine": "lf",
   "bracketSameLine": false,
+  "overrides": [
+    {
+      "files": ["**/*.md"],
+      "options": { "embeddedLanguageFormatting": "off" }
+    }
+  ],
   "ignorePatterns": [
     "**/dist",
     "**/cdk.out",

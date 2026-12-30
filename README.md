@@ -23,11 +23,11 @@ For long-form text, import `@cottongeeks/design/prose.css` and wrap the body in 
 
 ## Things I learned
 
-The [TIL site](apps/til/) reads `content/til/` from the repository root. Keep the content checkout in `content/`, which Git ignores here. Each file contains just the Markdown body. Use the local time as written, a unique minute per entry, and relative image links such as `![Diagram](./attachments/diagram.png)`.
+The [TIL site](apps/til/) reads [content/til/](content/til/) from the repository root. Each file contains just the Markdown body. Use the local time as written, a unique minute per entry, and relative image links such as `![Diagram](./attachments/diagram.png)`.
 
 The homepage shows the six latest notes in full. `/archive` lists months. For example, `02-26-2025 13:57.md` appears in `/archive/2025-02`. Put a link in its own paragraph to show a source icon and, for X posts, YouTube videos or playlists, and GitHub repositories, a preview below it. Links in prose, quotes and lists stay inline.
 
-Run `npm run til` for development. `npm run build` also builds `apps/til/dist/`; serve it with `npm run preview -w apps/til`. Without the content checkout the index and archive are empty. Every entry in the directory is included in the build. The website deployment does not publish TIL.
+Run `npm run til` for development. `npm run build` also builds `apps/til/dist/`; serve it with `npm run preview -w apps/til`. Every entry in the directory is included in the build. The website deployment does not publish TIL.
 
 ## Write an article
 
