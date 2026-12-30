@@ -1,4 +1,10 @@
-import { App, BootstraplessSynthesizer, CfnOutput, Stack } from 'aws-cdk-lib'
+import {
+  App,
+  BootstraplessSynthesizer,
+  CfnOutput,
+  LegacyStackSynthesizer,
+  Stack,
+} from 'aws-cdk-lib'
 import * as s3 from 'aws-cdk-lib/aws-s3'
 import { Website } from '../lib/website.ts'
 
@@ -18,7 +24,14 @@ const adminBucket = new s3.Bucket(code, 'Packages', {
 new CfnOutput(code, 'BucketName', { value: adminBucket.bucketName })
 
 new Website(app, 'CottongeeksProduction', {
-  adminBucket,
+  site: { subdomain: 'www', adminBucket },
   env,
   synthesizer: new BootstraplessSynthesizer(),
+})
+
+new Website(app, 'CottongeeksTil', {
+  site: { subdomain: 'til' },
+  env,
+  // This stack has no CDK assets. Deploy directly with the operator's credentials.
+  synthesizer: new LegacyStackSynthesizer(),
 })

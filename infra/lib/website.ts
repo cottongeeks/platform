@@ -18,22 +18,21 @@ import * as s3 from 'aws-cdk-lib/aws-s3'
 import { CfnSecret } from 'aws-cdk-lib/aws-secretsmanager'
 import type { Construct } from 'constructs'
 
-// The static site, its GitHub Actions publisher and the private admin origin.
+// Each hostname has its own stack and publisher. Only www serves the apex and admin.
+type Site = { subdomain: 'www'; adminBucket: s3.IBucket } | { subdomain: 'til' }
+
 export class Website extends Stack {
-  constructor(
-    scope: Construct,
-    id: string,
-    { adminBucket, ...props }: StackProps & { adminBucket: s3.IBucket },
-  ) {
+  constructor(scope: Construct, id: string, { site, ...props }: StackProps & { site: Site }) {
     super(scope, id, props)
     const zone = dns.HostedZone.fromHostedZoneAttributes(this, 'Zone', {
       zoneName: 'cottongeeks.com',
       hostedZoneId: 'Z07496652FG4K4CSB6N7M',
     })
-    const host = `www.${zone.zoneName}`
+    const host = `${site.subdomain}.${zone.zoneName}`
+    const aliases = site.subdomain === 'www' ? [zone.zoneName] : []
     const certificate = new acm.Certificate(this, 'Certificate', {
       domainName: host,
-      subjectAlternativeNames: [zone.zoneName],
+      subjectAlternativeNames: aliases.length ? aliases : undefined,
       validation: acm.CertificateValidation.fromDns(zone),
     })
     const bucket = new s3.Bucket(this, 'Site', {
@@ -49,7 +48,7 @@ export class Website extends Stack {
       }),
     })
     const distribution = new cf.Distribution(this, 'Website', {
-      domainNames: [host, zone.zoneName],
+      domainNames: [host, ...aliases],
       certificate,
       minimumProtocolVersion: cf.SecurityPolicyProtocol.TLS_V1_2_2021,
       defaultRootObject: 'index.html',
@@ -77,60 +76,64 @@ export class Website extends Stack {
       })),
     })
 
-    const secret = new CfnSecret(this, 'AdminSessionSecret', {
-      // Match the deployment role's stack-specific Secrets Manager permission.
-      name: `${this.stackName}-AdminSessionSecret`,
-      generateSecretString: { passwordLength: 64, excludePunctuation: true },
-    })
-    const admin = new lambda.WebFunction(this, 'Admin', {
-      code: lambda.WebFunctionCode.fromBucket(
-        adminBucket,
-        'admin.zip',
-        new CfnParameter(this, 'AdminCodeVersion', { type: 'String' }).valueAsString,
-      ),
-      runtime: lambda.WebFunctionRuntime.NODEJS_24_X,
-      entryPoint: 'index.mjs',
-      defaultEndpointAuth: lambda.WebFunctionAuthType.IAM_AUTH,
-      environment: {
-        NODE_ENV: 'production',
-        ADMIN_ORIGIN: `https://${host}`,
-        ADMIN_SESSION_SECRET: `{{resolve:secretsmanager:${secret.ref}}}`,
-      },
-    })
-    // Web Functions require always-amz-auth, unlike ordinary Lambda Function URLs.
-    const control = new cf.FunctionUrlOriginAccessControl(this, 'AdminAccess', {
-      signing: cf.Signing.SIGV4_ALWAYS_AMZ_AUTH,
-    })
-    const adminOrigin = new HttpOrigin(admin.endpoint.domainName, {
-      originAccessControlId: control.originAccessControlId,
-    })
-    const adminRequests = new cf.OriginRequestPolicy(this, 'AdminRequests', {
-      cookieBehavior: cf.OriginRequestCookieBehavior.allowList('cg_admin_session'),
-      headerBehavior: cf.OriginRequestHeaderBehavior.allowList('Origin', 'Content-Type'),
-    })
-    for (const path of ['/admin', '/admin/*', '/api/admin/*']) {
-      distribution.addBehavior(path, adminOrigin, {
-        viewerProtocolPolicy: cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        cachePolicy: cf.CachePolicy.CACHING_DISABLED,
-        allowedMethods: cf.AllowedMethods.ALLOW_ALL,
-        originRequestPolicy: adminRequests,
-        functionAssociations: [
-          { eventType: cf.FunctionEventType.VIEWER_REQUEST, function: routes },
-        ],
+    if (site.subdomain === 'www') {
+      const secret = new CfnSecret(this, 'AdminSessionSecret', {
+        // Match the deployment role's stack-specific Secrets Manager permission.
+        name: `${this.stackName}-AdminSessionSecret`,
+        generateSecretString: { passwordLength: 64, excludePunctuation: true },
       })
+      const admin = new lambda.WebFunction(this, 'Admin', {
+        code: lambda.WebFunctionCode.fromBucket(
+          site.adminBucket,
+          'admin.zip',
+          new CfnParameter(this, 'AdminCodeVersion', { type: 'String' }).valueAsString,
+        ),
+        runtime: lambda.WebFunctionRuntime.NODEJS_24_X,
+        entryPoint: 'index.mjs',
+        defaultEndpointAuth: lambda.WebFunctionAuthType.IAM_AUTH,
+        environment: {
+          NODE_ENV: 'production',
+          ADMIN_ORIGIN: `https://${host}`,
+          ADMIN_SESSION_SECRET: `{{resolve:secretsmanager:${secret.ref}}}`,
+        },
+      })
+      // Web Functions require always-amz-auth, unlike ordinary Lambda Function URLs.
+      const control = new cf.FunctionUrlOriginAccessControl(this, 'AdminAccess', {
+        signing: cf.Signing.SIGV4_ALWAYS_AMZ_AUTH,
+      })
+      const adminOrigin = new HttpOrigin(admin.endpoint.domainName, {
+        originAccessControlId: control.originAccessControlId,
+      })
+      const adminRequests = new cf.OriginRequestPolicy(this, 'AdminRequests', {
+        cookieBehavior: cf.OriginRequestCookieBehavior.allowList('cg_admin_session'),
+        headerBehavior: cf.OriginRequestHeaderBehavior.allowList('Origin', 'Content-Type'),
+      })
+      for (const path of ['/admin', '/admin/*', '/api/admin/*']) {
+        distribution.addBehavior(path, adminOrigin, {
+          viewerProtocolPolicy: cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          cachePolicy: cf.CachePolicy.CACHING_DISABLED,
+          allowedMethods: cf.AllowedMethods.ALLOW_ALL,
+          originRequestPolicy: adminRequests,
+          functionAssociations: [
+            { eventType: cf.FunctionEventType.VIEWER_REQUEST, function: routes },
+          ],
+        })
+      }
+      admin.endpoint.grants.invoke(
+        new iam.ServicePrincipal('cloudfront.amazonaws.com', {
+          conditions: { StringEquals: { 'aws:SourceArn': distribution.distributionArn } },
+        }),
+      )
     }
-    admin.endpoint.grants.invoke(
-      new iam.ServicePrincipal('cloudfront.amazonaws.com', {
-        conditions: { StringEquals: { 'aws:SourceArn': distribution.distributionArn } },
-      }),
-    )
 
     const target = dns.RecordTarget.fromAlias(new CloudFrontTarget(distribution))
     const siteRecord = new dns.ARecord(this, 'IPv4', { zone, recordName: host, target })
-    const apex = new dns.ARecord(this, 'Apex', { zone, target })
-    // Retain the imported live records if the stack is removed.
-    siteRecord.applyRemovalPolicy(RemovalPolicy.RETAIN)
-    apex.applyRemovalPolicy(RemovalPolicy.RETAIN)
+    if (site.subdomain === 'www') {
+      const apex = new dns.ARecord(this, 'Apex', { zone, target })
+      // Retain the imported live records if the stack is removed.
+      siteRecord.applyRemovalPolicy(RemovalPolicy.RETAIN)
+      apex.applyRemovalPolicy(RemovalPolicy.RETAIN)
+    }
 
     // GitHub's immutable subject includes both owner and repository IDs.
     const issuer = 'token.actions.githubusercontent.com'
