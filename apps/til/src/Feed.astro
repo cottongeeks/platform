@@ -14,7 +14,7 @@ const { entries } = Astro.props
 {entries.map(async note => {
   const { Content } = await render(note.entry)
   return (
-    <article class="entry">
+    <article class="entry" id={note.entry.id}>
       <time datetime={note.datetime}>
         {note.date} <span>{note.time}</span>
       </time>

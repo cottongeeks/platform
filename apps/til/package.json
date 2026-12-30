@@ -11,9 +11,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@astrojs/rss": "^4.0.20",
     "@cottongeeks/content": "*",
     "@cottongeeks/design": "*",
+    "@primer/octicons": "^19.44.0",
     "astro": "^7.5.5",
+    "node-html-parser": "^9.1.0",
     "sharp": "^0.35.6"
   },
   "devDependencies": {

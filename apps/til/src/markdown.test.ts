@@ -1,5 +1,6 @@
 import { markdownConfig } from '@cottongeeks/content/markdown'
 import { expect, it } from 'vitest'
+import { rssContent } from './rss'
 
 const renderer = await markdownConfig().processor.createRenderer({ syntaxHighlight: false })
 
@@ -14,6 +15,28 @@ it.each([
   expect(link).toBeGreaterThan(-1)
   expect(html.indexOf(preview)).toBeGreaterThan(link)
   expect(html.indexOf('My <strong>notes</strong>.')).toBeGreaterThan(html.indexOf(preview))
+
+  const { title, content } = rssContent(
+    html,
+    'https://til.cottongeeks.com/archive/2026-12#2026-12-30-1250',
+  )
+  expect(title).toBe('Original')
+  expect(content).toContain(`href="${url}"`)
+  expect(content).toContain('My <strong>notes</strong>.')
+  expect(content).not.toContain(preview)
+  expect(content).not.toContain('<script')
+})
+
+it('uses plain text for RSS titles and absolute URLs for links and images', () => {
+  const { title, content } = rssContent(
+    `<p>Notes on <em>R&amp;D</em></p>
+    <pre><a href="/archive">Earlier notes</a></pre>
+    <img src="/_astro/my diagram.webp" alt="Diagram">`,
+    'https://til.cottongeeks.com/archive/2026-12#2026-12-30-1250',
+  )
+  expect(title).toBe('Notes on R&D')
+  expect(content).toContain('href="https://til.cottongeeks.com/archive"')
+  expect(content).toContain('src="https://til.cottongeeks.com/_astro/my%20diagram.webp"')
 })
 
 it('renders heading links and math without enabling article components', async () => {

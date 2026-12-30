@@ -5,7 +5,7 @@
 ## What to read
 
 - [Articles](https://www.cottongeeks.com/articles) are longer pieces. You can also follow the [RSS feed](https://www.cottongeeks.com/rss.xml).
-- [Things I learned](https://til.cottongeeks.com) collects short, timestamped notes.
+- [Things I learned](https://til.cottongeeks.com) collects short, timestamped notes. The [TIL RSS feed](https://til.cottongeeks.com/rss.xml) includes the 50 newest notes.
 
 ## How the sites fit together
 
