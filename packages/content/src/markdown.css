@@ -1,0 +1,68 @@
+@import 'katex/dist/katex.min.css';
+
+.heading-anchor {
+  opacity: 0;
+  margin-left: 0.5ch;
+  transition: opacity 0.2s ease;
+  text-decoration: none;
+}
+:is(h1, h2, h3, h4, h5, h6):hover .heading-anchor,
+.heading-anchor:focus-visible {
+  opacity: 1;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+[data-source] a::before {
+  content: '';
+  background: var(--source-color, currentColor);
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.8ch;
+  vertical-align: -0.04em;
+  mask: var(--icon, url('@primer/octicons/build/svg/link-16.svg')) center / contain no-repeat;
+}
+[data-source='github.com'] {
+  --icon: url('@primer/octicons/build/svg/mark-github-16.svg');
+}
+[data-source='x.com'],
+[data-source='twitter.com'] {
+  --icon: url('./embeds/x.svg');
+}
+[data-source='youtube.com'],
+[data-source='youtube-nocookie.com'],
+[data-source='youtu.be'] {
+  --icon: url('./embeds/youtube.svg');
+}
+[data-source='news.ycombinator.com'] {
+  --icon: url('./embeds/hn.svg');
+}
+.repo {
+  display: block;
+  max-width: 550px;
+}
+.youtube-embed {
+  max-width: 720px;
+  background: #000;
+}
+.youtube-embed iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: none;
+}
+/* The source link already provides the fallback for a blocked widget. */
+blockquote.twitter-tweet {
+  display: none;
+}
+.twitter-tweet-rendered {
+  color-scheme: normal;
+}
+/* The widget writes a pixel width that can outlive a viewport resize. */
+.twitter-tweet-rendered iframe {
+  max-width: 100%;
+}

@@ -1,5 +1,5 @@
 import { Option, Schema } from 'effect'
-import { defineEmbed, escapeHtml } from '../embeds-plugin'
+import { defineEmbed, escapeHtml } from '../embeds.ts'
 
 // The hosts that serve a video at /watch?v=…, /embed/…, /shorts/… or /live/….
 const hosts = new Set([
@@ -58,6 +58,9 @@ interface Video {
 
 // The embed code YouTube's Share > Embed gives. The player has no theme
 // setting; it is dark. The wrapper keeps it 16:9 at any width.
+const player = (src: URL) =>
+  `<div class="youtube-embed"><iframe src="${escapeHtml(src.href)}" title="YouTube video player" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`
+
 export const youTube = defineEmbed<Video>({
   name: 'YouTube',
   match: url =>
@@ -73,6 +76,17 @@ export const youTube = defineEmbed<Video>({
   render: ({ id, start }) => {
     const src = new URL(`https://www.youtube.com/embed/${id}`)
     if (Option.isSome(start)) src.searchParams.set('start', String(start.value))
-    return `<div class="youtube-embed"><iframe src="${escapeHtml(src.href)}" title="YouTube video player" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`
+    return player(src)
   },
+})
+
+export const youTubePlaylist = defineEmbed<string>({
+  name: 'YouTube playlist',
+  match: url => {
+    const list = url.searchParams.get('list')
+    return hosts.has(url.hostname) && url.pathname === '/playlist' && list && /^[\w-]+$/.test(list)
+      ? Option.some(list)
+      : Option.none()
+  },
+  render: list => player(new URL(`https://www.youtube.com/embed/videoseries?list=${list}`)),
 })

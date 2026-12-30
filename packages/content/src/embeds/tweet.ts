@@ -1,5 +1,5 @@
 import { Option, Schema } from 'effect'
-import { defineEmbed, escapeHtml } from '../embeds-plugin'
+import { defineEmbed, escapeHtml } from '../embeds.ts'
 
 // The hosts a post's URL may name.
 const hosts = new Set([

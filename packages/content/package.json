@@ -4,14 +4,21 @@
   "type": "module",
   "exports": {
     ".": "./src/Article.ts",
-    "./frontmatter": "./src/frontmatter.ts"
+    "./frontmatter": "./src/frontmatter.ts",
+    "./markdown": "./src/markdown.ts",
+    "./markdown.css": "./src/markdown.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test src/*.test.ts"
   },
   "dependencies": {
+    "@astrojs/markdown-satteri": "^0.5.1",
+    "@primer/octicons": "^19.44.0",
     "effect": "^4.2.3",
+    "github-slugger": "^2.0.0",
+    "katex": "^0.19.5",
+    "satteri": "^0.12.0",
     "yaml": "^2.9.1"
   },
   "devDependencies": {

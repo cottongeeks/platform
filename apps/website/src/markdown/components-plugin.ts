@@ -1,8 +1,9 @@
+import { markdownFeatures } from '@cottongeeks/content/markdown'
 import type { Html, Nodes } from 'mdast'
 import { existsSync, readFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineMdastPlugin, type Features, markdownToHtml, type MdastVisitorContext } from 'satteri'
+import { defineMdastPlugin, markdownToHtml, type MdastVisitorContext } from 'satteri'
 // The content mapper runs this module with Node's type stripping, so the
 // imports it loads name their `.ts` files.
 import { placeholderHtml } from '../markdown-components/placeholder.ts'
@@ -12,10 +13,6 @@ import {
   isComponentTag,
   parseComponentTag,
 } from './component-tag.ts'
-
-// The Markdown syntax articles are written in. The site's processor and the
-// content mapper parse with the same features, so they find the same tags.
-export const markdownFeatures = { math: true } satisfies Features
 
 // Astro passes Sätteri an article's body, trimmed and without its frontmatter,
 // so node positions count from the body's first line. This is how many lines of
@@ -42,7 +39,7 @@ const fail = (ctx: MdastVisitorContext, node: Nodes, message: string): never => 
 // A block's own source. CommonMark splits some tags apart, such as one spread
 // over several lines or a {JSON} value with spaces, and the source keeps them
 // whole.
-export const sourceOf = (ctx: MdastVisitorContext, node: Nodes) => {
+const sourceOf = (ctx: MdastVisitorContext, node: Nodes) => {
   const start = node.position?.start.offset
   const end = node.position?.end.offset
   return start === undefined || end === undefined ? '' : ctx.source.slice(start, end)

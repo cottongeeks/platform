@@ -1,8 +1,7 @@
 import katex from 'katex'
 import { defineMdastPlugin } from 'satteri'
 
-// Renders `$…$` and `$$…$$` with KaTeX at build time, so pages ship the
-// typeset HTML and only KaTeX's stylesheet. Invalid TeX fails the build.
+// Render `$…$` and `$$…$$` at build time. Invalid TeX fails the build.
 const render = (tex: string, displayMode: boolean) =>
   katex.renderToString(tex, { displayMode, throwOnError: true })
 

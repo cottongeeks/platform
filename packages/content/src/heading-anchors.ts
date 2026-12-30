@@ -1,8 +1,7 @@
 import GithubSlugger from 'github-slugger'
 import { defineHastPlugin } from 'satteri'
 
-// Gives each heading an id and a trailing `¶` link to itself, which
-// `scripts/anchor-links.ts` turns into copy-link buttons. Astro's own
+// Gives each heading an id and a trailing `¶` link to itself. Astro's own
 // heading-id plugin runs after this one, keeps these ids, and slugs with the
 // same library. A factory, so each document gets a fresh slugger.
 export const headingAnchorsPlugin = () => {

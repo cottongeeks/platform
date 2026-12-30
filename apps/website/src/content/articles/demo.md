@@ -60,13 +60,13 @@ $$
 
 Inline: Euler's identity is $e^{i\pi} + 1 = 0$.
 
-## Youtube Embed
+## YouTube Embed
 
-https://www.youtube.com/watch?v=AE4wxt70aUM
+[Linux containers in (less than) 100 lines of shell](https://www.youtube.com/watch?v=4RUiVAlJE2w)
 
 ## Twitter Embed
 
-https://x.com/vikhyatk/status/1915356257164419168
+[@vikhyatk on X](https://x.com/vikhyatk/status/1915356257164419168)
 
 ## Blockquote
 

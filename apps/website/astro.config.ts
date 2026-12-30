@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 import oxlint from 'vite-plugin-oxlint'
-import { markdownProcessor } from './src/markdown/processor'
+import { articleMarkdown } from './src/markdown/processor'
 
 // https://astro.build/config
 export default defineConfig({
@@ -14,7 +14,7 @@ export default defineConfig({
   build: { format: 'file' },
   // Links never end in `/`, and the dev server answers 404 for one that does.
   trailingSlash: 'never',
-  markdown: { processor: markdownProcessor() },
+  markdown: articleMarkdown,
   // Disable Astro's dev toolbar to avoid its missing source map requests in dev.
   devToolbar: { enabled: false },
   vite: {
