@@ -87,6 +87,10 @@ Resources:
                   - lambda:UpdateFunctionCode
                   - lambda:UpdateFunctionConfiguration
                 Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:CottongeeksAdmin-Backend*
+              # CloudFormation resolves the execution role ARN on code updates.
+              - Effect: Allow
+                Action: iam:GetRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksAdmin-BackendServiceRole*
               - Effect: Allow
                 Action: iam:PassRole
                 Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksAdmin-BackendServiceRole*
