@@ -2,45 +2,81 @@
 
 ## Work from the repository root
 
-- Use Node.js 24 and npm 11. Run `npm ci` once. Install dependencies in the owning workspace with `npm install -w apps/website <package>` or `npm install -w infra <package>`. Keep one root lockfile and independent TypeScript versions.
+- Use Node.js 24 and npm 11. Run `npm ci` once. Install dependencies in the owning workspace, e.g. `npm install -w apps/website <package>`. Keep one root lockfile and independent TypeScript versions.
 - Try Jujutsu (`jj`) first. In a worktree, check `.jj/repo` for the colocated Git repository. Fall back to Git only when there is no Jujutsu checkout.
-- After code changes, run `npm run fmt`, `npm run lint` and `npm run build`. Run `npm run typecheck` and `npm test` for all workspaces. For infrastructure changes, run `npm run synth` and inspect the generated templates. See [CI commands](README.md#publish-the-website).
+- Start the website with `npm run dev`, Things I learned (TIL) with `npm run til`, or the admin with `npm run admin`. Local development and tests need no AWS credentials.
+- Run `npm run build` to generate `apps/website/dist/` and `apps/til/dist/`. Serve them with `npm run preview` and `npm run preview -w apps/til` respectively. Preview skips CloudFront routing.
+- After code changes, run `npm run fmt`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`. For infrastructure changes, also run `npm run synth` and inspect `infra/cdk.out/`. The [CI checks](.github/workflows/ci.yml) use `npm run fmt:check` instead of formatting and always run synth.
 - Add terse comments explaining the purpose of data structures and the behavior of intricate logic.
 - Keep workflow YAML declarative. Put nontrivial shell logic in `.github/scripts/` and call it from a step.
 
-## Website
+## Public sites
 
-The static site and its content belong in `apps/website/`. Paths in this section are relative to that workspace.
+### Articles
 
-### Articles and Markdown
+- Add Markdown files to [apps/website/src/content/articles/](apps/website/src/content/articles/). Follow [demo.md](apps/website/src/content/articles/demo.md) for YAML frontmatter: `title`, `slug`, `date` (`YYYY-MM-DD`), `draft` (boolean) and `description` for the listing and RSS. Use a unique slug of lowercase letters and digits with hyphens between words.
+- **Drafts are public by URL.** Changing the date or slug changes `/articles/YYYY-MM-DD-<slug>`. Set `draft: false` to include an article in the production listing and RSS. The dev listing includes drafts.
+- Store article images in `attachments/<slug>/` beside the Markdown. Use descriptive alt text and relative paths like `./attachments/demo/nvim_scratch.png` so Astro optimizes images into `/_astro/`. Leading `/` bypasses optimization. Keep site-wide assets in `apps/website/public/`.
+- Keep `ArticleFrontmatter`, YAML settings, URLs and date formatting in `@cottongeeks/content` so Astro and the admin agree. Preserve the duplicate-slug check in `apps/website/src/content.config.ts`: Astro can silently replace entries on a cold build.
 
-- Follow [the article format](README.md#write-an-article). Keep `ArticleFrontmatter`, YAML settings, URLs and date formatting in `@cottongeeks/content` so Astro and the admin agree. Preserve the duplicate-slug check in `src/content.config.ts`: Astro can silently replace entries on a cold build.
-- Register Sätteri plugins in `src/markdown/processor.ts`. Add embed types with `defineEmbed` in `src/markdown/embeds/`. Match only standalone URL paragraphs. Keep inline links, list items and labeled links intact. Render embed HTML without fetching it at build time.
-- Article component tags must stand alone and self-close. Accept quoted strings, `{JSON}` and bare boolean attributes, without JSX expressions or imports.
+### TIL notes
+
+- Every note in [content/til/](content/til/) is public. Write only the Markdown body, without frontmatter. Name files `MM-DD-YYYY HH:mm.md` using local time as written, one entry per minute. For example, `02-26-2025 13:57.md` appears in `/archive/2025-02`.
+- Link images with relative paths such as `./attachments/diagram.png`. Keep the six latest notes in full on the homepage and all months in `/archive`.
+
+### Shared Markdown
+
+- Register shared Sätteri plugins in [packages/content/src/markdown.ts](packages/content/src/markdown.ts) and article-only plugins in [apps/website/src/markdown/processor.ts](apps/website/src/markdown/processor.ts). Add providers with `defineEmbed` in `packages/content/src/embeds/`. Render previews without fetching at build time.
+- Only a bare URL or labeled link alone in a top-level paragraph gets source styling. Keep the original link above previews for X posts, YouTube videos or playlists, and GitHub repositories. Leave links in prose, quotes and lists inline.
+- Run `npm run fmt` before committing Markdown. Keep embedded language formatting off for examples and YAML frontmatter.
+
+### Interactive articles (`apps/website/`)
+
+- Allow standalone, self-closing component tags such as `<Counter initial={5} />` only in articles. Accept quoted strings, `{JSON}` and bare boolean attributes, without JSX expressions or imports.
 - Define each Effect UI component and its props Schema in `src/components/`. Test with `HtmlScene` as in `Counter.test.ts` and add a lazy import to `src/content/articles/components.ts`.
 - Keep `<cg-component>` placeholders empty at build time. Only articles with components should load `MountComponents.astro`. Decode props before mounting inside each placeholder in the browser.
 - Keep the Markdown mapper in `tsconfig.check.json`. It checks frontmatter and tags against the schema and component map. It needs `tsc --runExternalCode`, which type-aware Oxlint cannot pass. Keep `tsconfig.json` free of the mapper.
 
 ### Styling
 
-- Keep shared typography and layout in `@cottongeeks/design` and site-specific artwork and palette overrides in each app. Use plain CSS with `ch` for horizontal spacing and `lh` for vertical rhythm.
-
-### Astro upgrades
-
-- Read the target release's official blog post first. In the website workspace, run `npx @astrojs/upgrade`, then `npx npm-package-update -u`. Verify the shared lockfile and run the root checks above.
+- Import `@cottongeeks/design` first for shared typography and layout. Keep artwork and `:root` palette overrides in each app, as in [TIL](apps/til/src/styles.css). Use plain CSS with `ch` for horizontal spacing, `lh` for vertical rhythm and `rlh` to align smaller labels to the body line height.
+- Use `.page` for the 80-character column, `.site-bar` for navigation, `.masthead` for the title and `.entry` for dated content. Import `@cottongeeks/design/prose.css` for `.prose` bodies. The Markdown renderer supplies math styles and embed icons separately.
 
 ## Admin
 
-- Keep the Effect server, Effect UI client and session types in `apps/admin/`. Bundle separately from Astro and exclude the development bypass from production. See [local admin setup](README.md#run-the-local-admin).
-- Check `AdminEmail` on Google sign-in and on every session read. Keep admin responses `private, no-store` and CloudFront's cookie allowlist in sync with `server.ts`. Route all `admin.cottongeeks.com` paths directly to the Web Function without Astro rewrites.
+- Keep the Effect server, Effect UI client and session types in `apps/admin/`. Bundle separately from Astro. Development reads the website’s Markdown on each article request; production reads the snapshot in the admin ZIP.
+- The local server defaults to `http://localhost:3000/`. Override `HOST`, `PORT` or `ARTICLES_DIR` as needed. Use `DEV_ADMIN_BYPASS=true npm run admin` to test locally without Google. Exclude the bypass from production. Development generates a temporary key on restart if `ADMIN_SESSION_SECRET` is unset; production requires at least 32 characters.
+
+### Google sign-in and sessions
+
+- For the [web client](apps/admin/src/contract.ts), register `http://localhost`, `http://localhost:3000` and `https://admin.cottongeeks.com` as JavaScript origins in [Google Cloud](https://console.cloud.google.com/auth/clients). For other origins, register the exact `ADMIN_ORIGIN` without a trailing slash. Use HTTPS outside localhost. Include the [AdminEmail accounts](apps/admin/src/session-token.ts) in the consent screen audience.
+- Verify the Google ID token from the button or One Tap at `POST /api/session`. Require a verified `AdminEmail` address. No redirect URI or client secret is needed. Check the signed HttpOnly cookie and allowlist on every session and article read.
+- Renew the 30-day session on the first authenticated read after a day. Use the last email only as a login hint. On sign-out, clear the cookie and hint, disable automatic selection and skip One Tap until reload.
+- Keep responses `private, no-store`. Route all `admin.cottongeeks.com` paths directly to the IAM-protected Lambda Web Function without Astro rewrites. CloudFront must sign requests, disable caching and forward only the session cookie named in [server.ts](apps/admin/src/server.ts).
 
 ## Infrastructure and deployment
 
-- Keep Astro's `build.format: 'file'` in sync with `infra/functions/viewer-request.js`. Preserve the apex redirect, slash handling and extensionless paths. Test routing in `infra/test/website.test.ts`.
-- Upload `_astro/` first and exclude it from the page sync's `--delete`. Cached HTML can still reference older hashed files.
-- Reuse `CottongeeksInfrastructure` for every CI deployment in this repository. Do not create additional deployment roles. Keep runtime roles separate.
-- Restrict each publishing job to its own S3 bucket with an IAM session policy.
-- [Deploy each new site once](README.md#first-deployment) with CDK from an authorized orb using operator credentials. Publish the first build before shipping its workflow.
-- When infrastructure changes require new CI permissions, grant only the necessary actions on the affected resources in [infra/github-deployer.yml](infra/github-deployer.yml). Use operator credentials from the orb to update the `CottongeeksGitHubDeployer` stack separately before shipping dependent changes. CI cannot grant itself access.
-- Use CI on `main` for subsequent releases. Compare each site's actual build with its last successful deployment, including shared inputs. Keep the admin ZIP reproducible for the [infrastructure comparison](README.md#infrastructure).
-- Use the AWS CLI for resource and log checks. Verify the account with `aws sts get-caller-identity` first. If signed out, stop and ask the user to sign in separately. Prefer `aws logs start-query` for log searches, especially UUIDs.
+- Use the AWS CLI in `us-east-1`. First verify `aws sts get-caller-identity` against the account hosting `CottongeeksProduction`. If signed out, stop and ask the user to sign in separately. Prefer `aws logs start-query` for log searches, especially UUIDs.
+- Keep Astro’s `build.format: 'file'` in sync with [CloudFront routing](infra/functions/viewer-request.js). Redirect the apex to `www`, strip trailing slashes except at `/`, drop query strings on redirects and map extensionless static paths to `.html`. Test in `infra/test/website.test.ts`.
+- Upload `_astro/` first and exclude it from the page sync’s `--delete`. CloudFront caches pages for up to five minutes, so old hashed assets must remain available.
+
+### Releases from main
+
+- Use [CI](.github/workflows/ci.yml) on `main` after the first deployment. To retry, [run CI manually](https://github.com/cottongeeks/platform/actions/workflows/ci.yml) on `main`. Publish the tested builds. The [TIL script](.github/scripts/publish-til.sh) compares output paths and bytes, including shared CSS and renderer changes, against the last successful `_deploy/` marker. Skip writes for unchanged builds.
+- Keep [infrastructure deployments](.github/workflows/infrastructure.yml) serialized. Skip superseded commits and [recheck digests](infra/bin/deploy.sh) before deploying only changed stacks. Compare each static template independently. The admin digest covers both admin templates and the reproducible ZIP, including article Markdown.
+- Reuse `CottongeeksInfrastructure` via GitHub OIDC on `main` for every deployment. Keep runtime roles separate. Restrict comparison to describing the three site stacks and each publishing session to listing, writing and deleting in its own bucket via IAM session policies. Only the infrastructure job gets the full deployment policy.
+
+### First deployment and CI permissions
+
+- Deploy each new site once with CDK from an authorized orb using operator credentials while CI is idle. No bootstrap is needed. Run the CI checks, inspect synthesized templates, then publish and verify the first build before shipping its workflow.
+- For `www`, run `npm run deploy:production -w infra` to create `CottongeeksProduction`. Publish `apps/website/dist/` to its `ProductionBucket` output using the CI sync steps.
+- For TIL, run `npm run deploy:til -w infra` to create `CottongeeksTil`. Export its `ProductionBucket` output as `BUCKET` and run `bash .github/scripts/publish-til.sh`. Verify the homepage and a monthly archive over HTTPS.
+- For admin, register the Google origin first. Run `npm run deploy:admin -w infra` to upload the ZIP to the private versioned bucket in `CottongeeksAdminCode` and pin `CottongeeksAdmin` to that version. The stack generates the signing key in Secrets Manager. Verify sign-in at `/` and check `/api/session`.
+- CI cannot grant itself permissions. When adding or recreating a site or changing CI access, grant only necessary actions on affected resources in [infra/github-deployer.yml](infra/github-deployer.yml). Deploy it separately with operator credentials as `CottongeeksGitHubDeployer` with `CAPABILITY_NAMED_IAM` before shipping dependent changes.
+- Read stack outputs with `aws cloudformation describe-stacks`. Pass `CottongeeksProduction`’s `DistributionId` and `ProductionBucket` unchanged, `CottongeeksTil`’s corresponding outputs as `TilDistributionId` and `TilBucket`, and `CottongeeksAdmin`’s `DistributionId` as `AdminDistributionId`. Set the GitHub Actions repository variable `PRODUCTION_ROLE_ARN` to the deployer stack’s `DeployerArn` output.
+
+## Dependency updates
+
+- For Astro upgrades, read the target release’s official blog post first. In `apps/website/`, run `npx @astrojs/upgrade`, then `npx npm-package-update -u`. Verify the shared lockfile and run the root checks.
+- [Dependabot](.github/dependabot.yml) checks npm and GitHub Actions weekly. [Auto-merge](.github/workflows/dependabot-automerge.yml) waits for required checks on minor and patch updates. Review major and unclassified updates manually.
+- Keep the `require-ci` ruleset, repository auto-merge and the `cottongeeks-deps` GitHub App enabled. Store `DEPS_APP_CLIENT_ID` and `DEPS_APP_PRIVATE_KEY` in Dependabot secrets so merges trigger CI on `main`.
