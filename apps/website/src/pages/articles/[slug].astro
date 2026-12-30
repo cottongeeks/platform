@@ -2,7 +2,7 @@
 import type { GetStaticPaths } from 'astro'
 import { getCollection, render } from 'astro:content'
 import MountComponents from '../../components/MountComponents.astro'
-import { articlePath } from '../../domain/Article'
+import { articlePath } from '@cottongeeks/content'
 import ArticleLayout from '../../layouts/ArticleLayout.astro'
 
 // One page per article. Drafts are left out of the listing and the feed but

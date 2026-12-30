@@ -1,7 +1,24 @@
-import { App, BootstraplessSynthesizer } from 'aws-cdk-lib'
+import { App, BootstraplessSynthesizer, CfnOutput, Stack } from 'aws-cdk-lib'
+import * as s3 from 'aws-cdk-lib/aws-s3'
 import { Website } from '../lib/website.ts'
 
-new Website(new App(), 'CottongeeksProduction', {
-  env: { region: 'us-east-1' }, // CloudFront certificates must be in this region.
+const app = new App()
+const env = { region: 'us-east-1' } // CloudFront certificates must be in this region.
+// Stage the Web Function ZIP before deploying production. Static publishers
+// have no access to this bucket.
+const code = new Stack(app, 'CottongeeksAdminCode', {
+  env,
+  synthesizer: new BootstraplessSynthesizer(),
+})
+const adminBucket = new s3.Bucket(code, 'Packages', {
+  versioned: true,
+  blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+  enforceSSL: true,
+})
+new CfnOutput(code, 'BucketName', { value: adminBucket.bucketName })
+
+new Website(app, 'CottongeeksProduction', {
+  adminBucket,
+  env,
   synthesizer: new BootstraplessSynthesizer(),
 })

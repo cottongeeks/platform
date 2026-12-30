@@ -4,7 +4,7 @@
 
 - Use Node.js 24 and npm 11. Run `npm ci` once. Install dependencies in the owning workspace with `npm install -w apps/website <package>` or `npm install -w infra <package>`. Keep one root lockfile and independent TypeScript versions.
 - Try Jujutsu (`jj`) first. In a worktree, check `.jj/repo` for the colocated Git repository. Fall back to Git only when there is no Jujutsu checkout.
-- After code changes, run `npm run fmt`, `npm run lint` and `npm run build`. Run `npm run typecheck` and `npm test` for both workspaces. For infrastructure changes, run `npm run synth` and inspect the generated template. See [CI commands](README.md#publish-the-website).
+- After code changes, run `npm run fmt`, `npm run lint` and `npm run build`. Run `npm run typecheck` and `npm test` for all workspaces. For infrastructure changes, run `npm run synth` and inspect the generated templates. See [CI commands](README.md#publish-the-website).
 - Add terse comments explaining the purpose of data structures and the behavior of intricate logic.
 - Keep workflow YAML declarative. Put nontrivial shell logic in `.github/scripts/` and call it from a step.
 
@@ -14,7 +14,7 @@ The static site and its content belong in `apps/website/`. Paths in this section
 
 ### Articles and Markdown
 
-- Follow [the article format](README.md#write-an-article). Keep `ArticleFrontmatter` and URL generation in `src/domain/Article.ts` so Astro and the admin agree. Preserve the duplicate-slug check in `src/content.config.ts`: Astro can silently replace entries on a cold build.
+- Follow [the article format](README.md#write-an-article). Keep `ArticleFrontmatter`, YAML settings, URLs and date formatting in `@cottongeeks/content` so Astro and the admin agree. Preserve the duplicate-slug check in `src/content.config.ts`: Astro can silently replace entries on a cold build.
 - Register Sätteri plugins in `src/markdown/processor.ts`. Add embed types with `defineEmbed` in `src/markdown/embeds/`. Match only standalone URL paragraphs. Keep inline links, list items and labeled links intact. Render embed HTML without fetching it at build time.
 - Article component tags must stand alone and self-close. Accept quoted strings, `{JSON}` and bare boolean attributes, without JSX expressions or imports.
 - Define each Effect UI component and its props Schema in `src/components/`. Test with `HtmlScene` as in `Counter.test.ts` and add a lazy import to `src/content/articles/components.ts`.
@@ -26,17 +26,18 @@ The static site and its content belong in `apps/website/`. Paths in this section
 - Match the terminal look with WebTUI. Use Context7 for Tailwind CSS 4 and WebTUI docs and the WebTUI GitMCP server for examples under `web/`.
 - Set text margins and padding in `src/styles/articles.css` using `ch` and `lh`. Use Tailwind spacing utilities only on divs.
 
-### Local admin
-
-- Keep `src/admin/` runnable by Node with type stripping, without Astro or a bundler. Include `.ts` in local imports. Keep every response `private, no-store`. See [local admin setup](README.md#run-the-local-admin).
-
 ### Astro upgrades
 
 - Read the target release's official blog post first. In the website workspace, run `npx @astrojs/upgrade`, then `npx npm-package-update -u`. Verify the shared lockfile and run the root checks above.
+
+## Admin
+
+- Keep the Effect server, Effect UI client and session types in `apps/admin/`. Bundle separately from Astro and exclude the development bypass from production. See [local admin setup](README.md#run-the-local-admin).
+- Check `AdminEmail` on Google sign-in and on every session read. Keep admin responses `private, no-store` and CloudFront's cookie allowlist in sync with `server.ts`. Exclude `/admin`, `/admin/*` and `/api/admin/*` from the `.html` rewrite.
 
 ## Infrastructure and deployment
 
 - Keep Astro's `build.format: 'file'` in sync with `infra/functions/viewer-request.js`. Preserve the apex redirect, slash handling and extensionless paths. Test routing in `infra/test/website.test.ts`.
 - Upload `_astro/` first and exclude it from the page sync's `--delete`. Cached HTML can still reference older hashed files.
-- A push to `main` publishes the website. Deploy `CottongeeksProduction` separately for CDK or CloudFront function changes. See [infrastructure](README.md#infrastructure).
+- A push to `main` publishes the static website. Deploy infrastructure separately for CDK changes, CloudFront routing, the admin and its Markdown snapshot. See [infrastructure](README.md#infrastructure).
 - Use the AWS CLI for resource and log checks. Verify the account with `aws sts get-caller-identity` first. If signed out, stop and ask the user to sign in separately. Prefer `aws logs start-query` for log searches, especially UUIDs.

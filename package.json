@@ -3,13 +3,14 @@
   "private": true,
   "workspaces": [
     "apps/*",
+    "packages/*",
     "infra"
   ],
   "type": "module",
   "scripts": {
     "dev": "npm run dev -w apps/website --",
     "preview": "npm run preview -w apps/website --",
-    "admin": "npm run admin -w apps/website",
+    "admin": "npm run dev -w apps/admin",
     "build": "npm run build -w apps/website",
     "synth": "npm run synth -w infra",
     "typecheck": "npm run typecheck --workspaces",

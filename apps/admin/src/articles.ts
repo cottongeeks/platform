@@ -1,14 +1,14 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { ArticleFrontmatter } from '@cottongeeks/content'
+import { frontmatterBlock, frontmatterYaml } from '@cottongeeks/content/frontmatter'
 import { Config, Effect, Schema } from 'effect'
 import { parse } from 'yaml'
-import { ArticleFrontmatter } from '../domain/Article.ts'
-import { frontmatterBlock, frontmatterYaml } from '../markdown/frontmatter.ts'
 
-// The directory the admin reads articles' Markdown from: ARTICLES_DIR, or the
-// repository's articles when it runs from the repository root. It reads the
-// files rather than Astro's content collection, so it runs without Astro.
-const articlesDir = Config.String('ARTICLES_DIR').pipe(Config.withDefault('src/content/articles'))
+// Read live Markdown locally and the bundled snapshot in the Web Function.
+const articlesDir = Config.String('ARTICLES_DIR').pipe(
+  Config.withDefault(import.meta.env.DEV ? '../website/src/content/articles' : 'articles'),
+)
 
 // Every article's frontmatter, drafts included, newest first, read on each call
 // so the list shows the files as they are now.

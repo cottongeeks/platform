@@ -1,17 +1,30 @@
 import { join } from 'node:path'
-import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from 'aws-cdk-lib'
+import {
+  CfnOutput,
+  CfnParameter,
+  Duration,
+  RemovalPolicy,
+  Stack,
+  type StackProps,
+} from 'aws-cdk-lib'
 import * as acm from 'aws-cdk-lib/aws-certificatemanager'
 import * as cf from 'aws-cdk-lib/aws-cloudfront'
-import { S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins'
+import { HttpOrigin, S3BucketOrigin } from 'aws-cdk-lib/aws-cloudfront-origins'
 import * as iam from 'aws-cdk-lib/aws-iam'
+import * as lambda from 'aws-cdk-lib/aws-lambda'
 import * as dns from 'aws-cdk-lib/aws-route53'
 import { CloudFrontTarget } from 'aws-cdk-lib/aws-route53-targets'
 import * as s3 from 'aws-cdk-lib/aws-s3'
+import { CfnSecret } from 'aws-cdk-lib/aws-secretsmanager'
 import type { Construct } from 'constructs'
 
-// The static site and its GitHub Actions publisher.
+// The static site, its GitHub Actions publisher and the private admin origin.
 export class Website extends Stack {
-  constructor(scope: Construct, id: string, props: StackProps) {
+  constructor(
+    scope: Construct,
+    id: string,
+    { adminBucket, ...props }: StackProps & { adminBucket: s3.IBucket },
+  ) {
     super(scope, id, props)
     const zone = dns.HostedZone.fromHostedZoneAttributes(this, 'Zone', {
       zoneName: 'cottongeeks.com',
@@ -63,6 +76,53 @@ export class Website extends Stack {
         ttl: Duration.seconds(5),
       })),
     })
+
+    const secret = new CfnSecret(this, 'AdminSessionSecret', {
+      generateSecretString: { passwordLength: 64, excludePunctuation: true },
+    })
+    const admin = new lambda.WebFunction(this, 'Admin', {
+      code: lambda.WebFunctionCode.fromBucket(
+        adminBucket,
+        'admin.zip',
+        new CfnParameter(this, 'AdminCodeVersion', { type: 'String' }).valueAsString,
+      ),
+      runtime: lambda.WebFunctionRuntime.NODEJS_24_X,
+      entryPoint: 'index.mjs',
+      defaultEndpointAuth: lambda.WebFunctionAuthType.IAM_AUTH,
+      environment: {
+        NODE_ENV: 'production',
+        ADMIN_ORIGIN: `https://${host}`,
+        ADMIN_SESSION_SECRET: `{{resolve:secretsmanager:${secret.ref}}}`,
+      },
+    })
+    // Web Functions require always-amz-auth, unlike ordinary Lambda Function URLs.
+    const control = new cf.FunctionUrlOriginAccessControl(this, 'AdminAccess', {
+      signing: cf.Signing.SIGV4_ALWAYS_AMZ_AUTH,
+    })
+    const adminOrigin = new HttpOrigin(admin.endpoint.domainName, {
+      originAccessControlId: control.originAccessControlId,
+    })
+    const adminRequests = new cf.OriginRequestPolicy(this, 'AdminRequests', {
+      cookieBehavior: cf.OriginRequestCookieBehavior.allowList('cg_admin_session'),
+      headerBehavior: cf.OriginRequestHeaderBehavior.allowList('Origin', 'Content-Type'),
+    })
+    for (const path of ['/admin', '/admin/*', '/api/admin/*']) {
+      distribution.addBehavior(path, adminOrigin, {
+        viewerProtocolPolicy: cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        cachePolicy: cf.CachePolicy.CACHING_DISABLED,
+        allowedMethods: cf.AllowedMethods.ALLOW_ALL,
+        originRequestPolicy: adminRequests,
+        functionAssociations: [
+          { eventType: cf.FunctionEventType.VIEWER_REQUEST, function: routes },
+        ],
+      })
+    }
+    admin.endpoint.grants.invoke(
+      new iam.ServicePrincipal('cloudfront.amazonaws.com', {
+        conditions: { StringEquals: { 'aws:SourceArn': distribution.distributionArn } },
+      }),
+    )
+
     const target = dns.RecordTarget.fromAlias(new CloudFrontTarget(distribution))
     const siteRecord = new dns.ARecord(this, 'IPv4', { zone, recordName: host, target })
     const apex = new dns.ARecord(this, 'Apex', { zone, target })

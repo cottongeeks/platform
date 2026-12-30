@@ -1,3 +1,6 @@
 {
-  "app": "node bin/infra.ts"
+  "app": "node bin/infra.ts",
+  "context": {
+    "@aws-cdk/core:defaultCrossStackReferences": "strong"
+  }
 }

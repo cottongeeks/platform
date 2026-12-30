@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "synth": "cdk synth --quiet",
+    "synth": "npm run build -w @cottongeeks/admin && cdk synth --quiet",
     "test": "node --test test/*.test.ts",
-    "deploy:production": "npm run typecheck && npm run synth && aws cloudformation deploy --region us-east-1 --stack-name CottongeeksProduction --template-file cdk.out/CottongeeksProduction.template.json --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset"
+    "deploy:production": "npm run typecheck && npm run synth && bash bin/deploy.sh"
   },
   "dependencies": {
     "aws-cdk-lib": "^2.280.0",

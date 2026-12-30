@@ -13,10 +13,10 @@
       "include": ["src/content/articles/*.md"],
       "options": {
         "components": {
-          "module": "src/content/articles/components.ts",
+          "module": "./src/content/articles/components.ts",
           "export": "articleComponents"
         },
-        "frontmatter": { "module": "src/domain/Article.ts", "export": "ArticleFrontmatter" }
+        "frontmatter": { "module": "@cottongeeks/content", "export": "ArticleFrontmatter" }
       }
     }
   ]

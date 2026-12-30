@@ -16,14 +16,13 @@
 //
 // Protocol: https://www.typescriptlang.org/docs/handbook/content-mappers/implementation.html
 import { Option, Schema } from 'effect'
-import { dirname, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import { isMap, isNode, isScalar, parseDocument } from 'yaml'
 import type { Span } from '../component-tag.ts'
 import { componentTagsIn } from '../components-plugin.ts'
-import { frontmatterBlock, frontmatterYaml } from '../frontmatter.ts'
+import { frontmatterBlock, frontmatterYaml } from '@cottongeeks/content/frontmatter'
 
-// An export of a module, named by the module's path relative to
-// tsconfig.check.json and the export's name.
+// Module specifiers are package names or paths relative to tsconfig.check.json.
 const Export = Schema.Struct({ module: Schema.String, export: Schema.String })
 
 // This mapper's options in tsconfig.check.json: the component map the files'
@@ -49,7 +48,7 @@ const Request = Schema.Struct({
   params: Schema.optional(Schema.Unknown),
 })
 
-// An open project's options, with each module as an absolute path.
+// An open project's options, with local paths resolved against its config.
 interface Project {
   readonly components: typeof Export.Type
   readonly frontmatter: typeof Export.Type
@@ -60,8 +59,9 @@ const projects = new Map<string, Project>()
 // Where CheckTag is declared.
 const checkTagModule = resolve(import.meta.dirname, '../../markdown-components/components.ts')
 
-// A relative module specifier from the Markdown file's directory.
+// Rebase local paths for the Markdown file and keep package imports intact.
 const specifier = (from: string, to: string) => {
+  if (!isAbsolute(to)) return to
   const path = relative(dirname(from), to).replace(/\.ts$/, '')
   return path.startsWith('.') ? path : `./${path}`
 }
@@ -244,13 +244,13 @@ const handle = (method: string, params: unknown): unknown => {
           ],
         }
       }
-      const absolute = ({ module, export: name }: typeof Export.Type) => ({
-        module: resolve(dirname(configFileName), module),
+      const resolveExport = ({ module, export: name }: typeof Export.Type) => ({
+        module: module.startsWith('.') ? resolve(dirname(configFileName), module) : module,
         export: name,
       })
       projects.set(projectHandle, {
-        components: absolute(decoded.value.components),
-        frontmatter: absolute(decoded.value.frontmatter),
+        components: resolveExport(decoded.value.components),
+        frontmatter: resolveExport(decoded.value.frontmatter),
       })
       return {}
     }

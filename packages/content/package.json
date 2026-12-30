@@ -1,0 +1,21 @@
+{
+  "name": "@cottongeeks/content",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/Article.ts",
+    "./frontmatter": "./src/frontmatter.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test src/*.test.ts"
+  },
+  "dependencies": {
+    "effect": "^4.2.3",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

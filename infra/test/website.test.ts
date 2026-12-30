@@ -2,16 +2,67 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Script } from 'node:vm'
-import { App, BootstraplessSynthesizer } from 'aws-cdk-lib'
-import { Template } from 'aws-cdk-lib/assertions'
+import { App, BootstraplessSynthesizer, Stack } from 'aws-cdk-lib'
+import { Match, Template } from 'aws-cdk-lib/assertions'
+import { Bucket } from 'aws-cdk-lib/aws-s3'
 import { Website } from '../lib/website.ts'
 
+const app = new App()
+const env = { region: 'us-east-1' }
+const adminBucket = new Bucket(new Stack(app, 'Code', { env }), 'Packages', { versioned: true })
 const template = Template.fromStack(
-  new Website(new App(), 'TestProduction', {
-    env: { region: 'us-east-1' },
+  new Website(app, 'TestProduction', {
+    env,
+    adminBucket,
     synthesizer: new BootstraplessSynthesizer(),
   }),
 )
+
+await test('production forwards admin traffic to a private, uncached Web Function', () => {
+  template.hasResourceProperties('AWS::Lambda::WebFunctionEndpoint', { AuthType: 'IamAuth' })
+  template.hasResourceProperties('AWS::Lambda::WebFunctionRevision', {
+    BuildConfig: {
+      CodeConfig: { S3Object: { Key: 'admin.zip', VersionId: { Ref: 'AdminCodeVersion' } } },
+    },
+    ServiceConfig: {
+      EnvironmentVariables: {
+        ADMIN_ORIGIN: 'https://www.cottongeeks.com',
+      },
+    },
+  })
+  template.hasResourceProperties('AWS::Lambda::ResourcePolicy', {
+    PolicyDocument: {
+      Statement: [
+        {
+          Action: 'lambda:InvokeWebFunctionEndpoint',
+          Principal: { Service: 'cloudfront.amazonaws.com' },
+          Condition: { StringEquals: { 'aws:SourceArn': Match.anyValue() } },
+        },
+      ],
+    },
+  })
+  template.hasResourceProperties('AWS::CloudFront::OriginAccessControl', {
+    OriginAccessControlConfig: {
+      OriginAccessControlOriginType: 'lambda',
+      SigningBehavior: 'always-amz-auth',
+    },
+  })
+  template.hasResourceProperties('AWS::CloudFront::OriginRequestPolicy', {
+    OriginRequestPolicyConfig: {
+      CookiesConfig: { Cookies: ['cg_admin_session'] },
+      HeadersConfig: { Headers: ['Origin', 'Content-Type'] },
+    },
+  })
+  template.hasResourceProperties('AWS::CloudFront::Distribution', {
+    DistributionConfig: {
+      CacheBehaviors: ['/admin', '/admin/*', '/api/admin/*'].map(PathPattern => ({
+        PathPattern,
+        CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad',
+        AllowedMethods: Match.arrayWith(['POST', 'DELETE']),
+      })),
+    },
+  })
+})
 
 await test('the origin stays private', () => {
   template.hasResourceProperties('AWS::S3::Bucket', {
@@ -67,9 +118,18 @@ await test('the viewer redirects the apex before trimming slashes and rewrites o
     assert.equal(response.statusCode, 301)
     assert.equal(response.headers.location?.value, location)
   }
-  for (const path of ['/', '/rss.xml', '/_astro/app.123.js', '/articles.html']) {
+  for (const path of [
+    '/',
+    '/rss.xml',
+    '/_astro/app.123.js',
+    '/articles.html',
+    '/admin',
+    '/api/admin/session',
+    '/api/admin/articles',
+  ]) {
     assert.equal(route(www, path).uri, path)
   }
+  assert.equal(route(www, '/administrator').uri, '/administrator.html')
   assert.equal(route(www, '/articles/one').uri, '/articles/one.html')
 })
 

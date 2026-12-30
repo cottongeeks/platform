@@ -5,7 +5,7 @@ import { Schema } from 'effect'
 import { existsSync } from 'node:fs'
 import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ArticleFrontmatter } from './domain/Article'
+import { ArticleFrontmatter } from '@cottongeeks/content'
 
 // Astro validates collections with Zod. This adapter runs an Effect Schema
 // instead, so the article model has a single definition that the admin

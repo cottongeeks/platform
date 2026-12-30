@@ -1,7 +1,7 @@
 import rss from '@astrojs/rss'
 import type { APIContext } from 'astro'
 import { getCollection } from 'astro:content'
-import { articlePath } from '../domain/Article'
+import { articlePath } from '@cottongeeks/content'
 
 export async function GET(context: APIContext) {
   const site = context.site ?? context.url.origin

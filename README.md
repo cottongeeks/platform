@@ -1,6 +1,6 @@
 # Cottongeeks platform
 
-[www.cottongeeks.com](https://www.cottongeeks.com) is a static Astro site served by CloudFront from a private S3 bucket. The [website](apps/website/) owns the articles and a local admin server. The [CDK app](infra/) defines the production infrastructure.
+[www.cottongeeks.com](https://www.cottongeeks.com) is a static Astro site served by CloudFront from a private S3 bucket. The [website](apps/website/) owns the Markdown. It shares [article schemas and formatting](packages/content/) with the [Effect admin](apps/admin/). The [CDK app](infra/) defines the production infrastructure.
 
 ## Run the site
 
@@ -47,9 +47,15 @@ Astro optimizes the image at build time and writes the generated `/_astro/` URL 
 
 ## Run the local admin
 
-`npm run admin` starts a separate Effect server on `localhost:4322`. It reads the Markdown files on each request, including drafts. Override `HOST`, `PORT` or `ARTICLES_DIR` as needed. The admin is not deployed.
+Run `npm run admin` and open `/admin` on `localhost:3000`. The Effect server reads the website's Markdown on each request, including drafts. Override `HOST`, `PORT` or `ARTICLES_DIR` as needed. Without `ADMIN_SESSION_SECRET`, development uses a random key that lasts until restart. `DEV_ADMIN_BYPASS=true npm run admin` starts a local test session without Google. The production bundle excludes this bypass and requires a secret of at least 32 characters.
 
-Set `ADMIN_SESSION_SECRET` to a local secret of at least 32 characters and `ADMIN_EMAILS` to a comma-separated allowlist. With the same secret in your shell, run `node apps/website/scripts/admin-session.ts you@example.com` for an allowed address. Send the resulting token as the `cg_admin_session` cookie to `GET /admin`. Without a valid session, the server returns 401.
+### Google sign-in
+
+The public web client ID lives in [contract.ts](apps/admin/src/contract.ts). In [Google Cloud](https://console.cloud.google.com/auth/clients), register `http://localhost`, `http://localhost:3000` and `https://www.cottongeeks.com` as authorized JavaScript origins. For another origin, set `ADMIN_ORIGIN` to its exact origin without a trailing slash and register it with Google. Use HTTPS outside localhost.
+
+Allow both [admin accounts](apps/admin/src/session-token.ts) in the Google consent screen audience. The Google Identity Services button or One Tap returns an ID token to the browser, which posts it to `/api/admin/session`. The server verifies the token and accepts only the two verified addresses in `AdminEmail`. No redirect URI or Google client secret is required.
+
+The server checks the signed HttpOnly cookie and allowlist on every session and article read. Sessions last 30 days and renew on the first authenticated request after a day. The browser remembers the last email as a Google login hint. Sign out clears the cookie and hint, disables automatic selection and skips One Tap until the next page load.
 
 ## Publish the website
 
@@ -68,9 +74,13 @@ On `main`, a successful run uploads hashed assets first and keeps older ones for
 
 ## Infrastructure
 
-CI generates the CloudFormation template but **does not deploy infrastructure**. Changes to the [viewer request function](infra/functions/viewer-request.js) also require a stack deployment. It redirects the apex domain to `www`, removes trailing slashes except at the root, and maps extensionless paths to `.html` files. Redirects drop query strings.
+CI generates the CloudFormation templates but **does not deploy infrastructure**. Changes to the [viewer request function](infra/functions/viewer-request.js) also require a stack deployment. It redirects the apex domain to `www`, removes trailing slashes except at the root, and maps extensionless static paths to `.html` files. Redirects drop query strings.
 
-Run `npm run synth` and review `infra/cdk.out/CottongeeksProduction.template.json`. To deploy, sign the AWS CLI into the hosting account, verify it with `aws sts get-caller-identity`, then run `npm run deploy:production -w infra`. The stack runs in `us-east-1` and needs no CDK bootstrap.
+Run `npm run synth` to package `apps/admin/dist/admin.zip` and review the templates in `infra/cdk.out/`. To deploy, sign the AWS CLI into the hosting account, verify it with `aws sts get-caller-identity`, then run `npm run deploy:production -w infra`. Both stacks run in `us-east-1` and need no CDK bootstrap.
+
+The command deploys `CottongeeksAdminCode` first, uploads the ZIP to its private versioned bucket and pins the Lambda Web Function in `CottongeeksProduction` to that version. The production stack generates a signing key in Secrets Manager. CloudFront signs requests to the IAM-protected endpoint for `/admin`, `/admin/*` and `/api/admin/*`, forwards the session cookie and disables caching.
+
+**Publishing the static site does not refresh the admin list.** The admin reads the Markdown snapshot in the ZIP. Run the production infrastructure deploy to pick up new content or admin code.
 
 The [stack](infra/lib/website.ts) uses the existing Route 53 zone and GitHub OIDC provider. It manages the apex and `www` records, certificate, distribution, bucket and publishing role. The role trusts only this repository's `main` branch and can list the bucket and write or delete its objects. If the stack is recreated, refresh these GitHub Actions variables:
 

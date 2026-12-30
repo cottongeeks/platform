@@ -7,7 +7,6 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "admin": "node src/admin/main.ts",
     "astro": "astro",
     "sync": "astro sync",
     "typecheck": "astro sync && tsc --noEmit --runExternalCode -p tsconfig.check.json",
@@ -16,7 +15,7 @@
   "dependencies": {
     "@astrojs/markdown-satteri": "^0.5.1",
     "@astrojs/rss": "^4.0.20",
-    "@effect/platform-node": "^4.2.3",
+    "@cottongeeks/content": "*",
     "@primer/octicons": "^19.44.0",
     "@tailwindcss/vite": "^4.3.5",
     "@webtui/css": "^0.1.10",

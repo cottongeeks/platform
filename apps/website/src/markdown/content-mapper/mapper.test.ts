@@ -49,7 +49,7 @@ const check = (articles: Record<string, string>) => {
             options: {
               components: { module: './components.ts', export: 'components' },
               frontmatter: {
-                module: join(repo, 'src/domain/Article.ts'),
+                module: '@cottongeeks/content',
                 export: 'ArticleFrontmatter',
               },
             },
