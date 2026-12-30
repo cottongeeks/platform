@@ -11,7 +11,9 @@ Use Node 24 and npm 11. Run `npm ci` at the root, then `npm run dev`. To preview
 
 ## Publishing
 
-Pull requests and pushes to `main` run `npm run fmt:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run synth`. Dependabot proposes npm and GitHub Actions updates weekly for manual review.
+Pull requests and pushes to `main` run `npm run fmt:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run synth`. The `require-ci` ruleset requires the GitHub Actions `checks` job on `main`. Repository admins can bypass it.
+
+Dependabot proposes npm and GitHub Actions updates weekly. Minor and patch updates auto-merge after CI passes. Major or unclassified updates need manual review. Keep auto-merge enabled and the `cottongeeks-deps` GitHub App installed with `DEPS_APP_CLIENT_ID` and `DEPS_APP_PRIVATE_KEY` in the repository's Dependabot secrets. The merge uses a repository-scoped App token so it triggers the deployment workflow.
 
 After checks pass on `main`, GitHub Actions publishes the checked build to the private beta bucket. Run **CI** manually on `main` to republish. A dedicated OIDC role permits only bucket listing and object writes and deletes. Hashed assets upload first and stay available for cached pages. CloudFront caches pages for a minute by default. Beta is public and sends `X-Robots-Tag: noindex`.
 
