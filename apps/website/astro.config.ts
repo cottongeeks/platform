@@ -1,10 +1,11 @@
+import { websiteOrigin } from '@cottongeeks/content'
 import { defineConfig } from 'astro/config'
 import oxlint from 'vite-plugin-oxlint'
 import { articleMarkdown } from './src/markdown/processor'
 
 // https://astro.build/config
 export default defineConfig({
-  site: 'https://www.cottongeeks.com',
+  site: websiteOrigin,
   // Every page is written to HTML at build, for S3 behind CloudFront. Nothing
   // from Astro runs after the build; the admin is a separate Effect server.
   output: 'static',

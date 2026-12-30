@@ -7,7 +7,8 @@
     "synth": "npm run build -w @cottongeeks/admin && cdk synth --quiet",
     "test": "node --test test/*.test.ts",
     "deploy:til": "npm run typecheck && cdk synth CottongeeksTil --quiet && bash bin/deploy.sh --til",
-    "deploy:production": "npm run typecheck && npm run synth && bash bin/deploy.sh"
+    "deploy:production": "npm run typecheck && cdk synth CottongeeksProduction --quiet && bash bin/deploy.sh --production",
+    "deploy:admin": "npm run typecheck && npm run synth && bash bin/deploy.sh --admin"
   },
   "dependencies": {
     "aws-cdk-lib": "^2.280.0",

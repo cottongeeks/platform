@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { articlePath, formatArticleDate } from '@cottongeeks/content'
+import { articlePath, formatArticleDate, websiteOrigin } from '@cottongeeks/content'
 import { ByteSize, Config, Duration, Effect, Layer, Option, Schema } from 'effect'
 import {
   HttpRouter,
@@ -84,7 +84,7 @@ const readAdmin = Effect.fnUntraced(function* (request: Request.HttpServerReques
         (yield* listArticles).map(article => ({
           title: article.title,
           date: formatArticleDate(article.date),
-          path: articlePath(article),
+          url: websiteOrigin + articlePath(article),
           draft: article.draft,
         })),
       ).pipe(noStore)
@@ -92,10 +92,10 @@ const readAdmin = Effect.fnUntraced(function* (request: Request.HttpServerReques
 })
 
 export const AdminRoutes = Layer.mergeAll(
-  HttpRouter.add('GET', '/admin', page.pipe(noStore)),
+  HttpRouter.add('GET', '/', page.pipe(noStore)),
   HttpRouter.add(
     'GET',
-    '/admin/app.js',
+    '/app.js',
     Effect.promise(async () =>
       Response.text(await readFile(new URL('./app.js', import.meta.url), 'utf8'), {
         contentType: 'text/javascript',

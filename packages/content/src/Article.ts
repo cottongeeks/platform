@@ -17,6 +17,9 @@ export type ArticleFrontmatter = typeof ArticleFrontmatter.Type
 // The UTC calendar day keeps URLs and labels the same on every machine.
 const utc = (date: Date) => DateTime.fromDateUnsafe(date)
 
+// Admin runs on a different origin from the public article pages.
+export const websiteOrigin = 'https://www.cottongeeks.com'
+
 // `/articles/2025-06-24-fun-with-uv-and-pep-723`.
 export const articlePath = ({ date, slug }: Pick<ArticleFrontmatter, 'date' | 'slug'>) =>
   `/articles/${DateTime.formatIsoDate(utc(date))}-${slug}`

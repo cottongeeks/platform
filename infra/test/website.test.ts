@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Script } from 'node:vm'
-import { App, BootstraplessSynthesizer, LegacyStackSynthesizer, Stack } from 'aws-cdk-lib'
+import { App, LegacyStackSynthesizer, Stack } from 'aws-cdk-lib'
 import { Match, Template } from 'aws-cdk-lib/assertions'
 import { Bucket } from 'aws-cdk-lib/aws-s3'
 import { Website } from '../lib/website.ts'
@@ -10,11 +10,18 @@ import { Website } from '../lib/website.ts'
 const app = new App()
 const env = { region: 'us-east-1' }
 const adminBucket = new Bucket(new Stack(app, 'Code', { env }), 'Packages', { versioned: true })
-const template = Template.fromStack(
-  new Website(app, 'TestProduction', {
+const admin = Template.fromStack(
+  new Website(app, 'TestAdmin', {
     env,
-    site: { subdomain: 'www', adminBucket },
-    synthesizer: new BootstraplessSynthesizer(),
+    site: { subdomain: 'admin', adminBucket },
+    synthesizer: new LegacyStackSynthesizer(),
+  }),
+)
+const template = Template.fromStack(
+  new Website(new App(), 'TestProduction', {
+    env,
+    site: { subdomain: 'www' },
+    synthesizer: new LegacyStackSynthesizer(),
   }),
 )
 const til = Template.fromStack(
@@ -43,19 +50,27 @@ await test('TIL serves its own bucket without the apex or admin origin', () => {
   })
 })
 
-await test('production forwards admin traffic to a private, uncached Web Function', () => {
-  template.hasResourceProperties('AWS::Lambda::WebFunctionEndpoint', { AuthType: 'IamAuth' })
-  template.hasResourceProperties('AWS::Lambda::WebFunctionRevision', {
+await test('admin sends every path to its private, uncached Web Function', () => {
+  admin.resourceCountIs('AWS::S3::Bucket', 0)
+  admin.hasResourceProperties('AWS::Route53::RecordSet', {
+    Name: 'admin.cottongeeks.com.',
+    Type: 'A',
+  })
+  admin.hasResourceProperties('AWS::CertificateManager::Certificate', {
+    DomainName: 'admin.cottongeeks.com',
+  })
+  admin.hasResourceProperties('AWS::Lambda::WebFunctionEndpoint', { AuthType: 'IamAuth' })
+  admin.hasResourceProperties('AWS::Lambda::WebFunctionRevision', {
     BuildConfig: {
       CodeConfig: { S3Object: { Key: 'admin.zip', VersionId: { Ref: 'AdminCodeVersion' } } },
     },
     ServiceConfig: {
       EnvironmentVariables: {
-        ADMIN_ORIGIN: 'https://www.cottongeeks.com',
+        ADMIN_ORIGIN: 'https://admin.cottongeeks.com',
       },
     },
   })
-  template.hasResourceProperties('AWS::Lambda::ResourcePolicy', {
+  admin.hasResourceProperties('AWS::Lambda::ResourcePolicy', {
     PolicyDocument: {
       Statement: [
         {
@@ -66,25 +81,36 @@ await test('production forwards admin traffic to a private, uncached Web Functio
       ],
     },
   })
-  template.hasResourceProperties('AWS::CloudFront::OriginAccessControl', {
+  admin.hasResourceProperties('AWS::CloudFront::OriginAccessControl', {
     OriginAccessControlConfig: {
       OriginAccessControlOriginType: 'lambda',
       SigningBehavior: 'always-amz-auth',
     },
   })
-  template.hasResourceProperties('AWS::CloudFront::OriginRequestPolicy', {
+  admin.hasResourceProperties('AWS::CloudFront::OriginRequestPolicy', {
     OriginRequestPolicyConfig: {
       CookiesConfig: { Cookies: ['cg_admin_session'] },
       HeadersConfig: { Headers: ['Origin', 'Content-Type'] },
     },
   })
-  template.hasResourceProperties('AWS::CloudFront::Distribution', {
+  admin.hasResourceProperties('AWS::CloudFront::Distribution', {
     DistributionConfig: {
-      CacheBehaviors: ['/admin', '/admin/*', '/api/admin/*'].map(PathPattern => ({
-        PathPattern,
+      Aliases: ['admin.cottongeeks.com'],
+      Origins: [
+        {
+          CustomOriginConfig: { OriginProtocolPolicy: 'https-only' },
+          OriginAccessControlId: Match.anyValue(),
+        },
+      ],
+      DefaultRootObject: Match.absent(),
+      CacheBehaviors: Match.absent(),
+      DefaultCacheBehavior: {
+        ViewerProtocolPolicy: 'redirect-to-https',
+        FunctionAssociations: Match.absent(),
+        OriginRequestPolicyId: Match.anyValue(),
         CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad',
         AllowedMethods: Match.arrayWith(['POST', 'DELETE']),
-      })),
+      },
     },
   })
 })
@@ -102,6 +128,7 @@ await test('both origins stay private', () => {
 })
 
 await test('production serves both names with the five-minute cache', () => {
+  template.resourceCountIs('AWS::Lambda::WebFunction', 0)
   template.resourceCountIs('AWS::CloudFront::ResponseHeadersPolicy', 0)
   template.hasResourceProperties('AWS::CloudFront::CachePolicy', {
     CachePolicyConfig: { MinTTL: 1, DefaultTTL: 300, MaxTTL: 300 },
@@ -110,6 +137,8 @@ await test('production serves both names with the five-minute cache', () => {
     DistributionConfig: {
       Enabled: true,
       Aliases: ['www.cottongeeks.com', 'cottongeeks.com'],
+      Origins: [{ S3OriginConfig: Match.anyValue(), OriginAccessControlId: Match.anyValue() }],
+      CacheBehaviors: Match.absent(),
       DefaultCacheBehavior: {
         ViewerProtocolPolicy: 'redirect-to-https',
         FunctionAssociations: [{ EventType: 'viewer-request' }],
@@ -144,26 +173,21 @@ await test('the viewer redirects the apex before trimming slashes and rewrites o
     assert.equal(response.statusCode, 301)
     assert.equal(response.headers.location?.value, location)
   }
-  for (const path of [
-    '/',
-    '/rss.xml',
-    '/_astro/app.123.js',
-    '/articles.html',
-    '/admin',
-    '/api/admin/session',
-    '/api/admin/articles',
-  ]) {
+  for (const path of ['/', '/rss.xml', '/_astro/app.123.js', '/articles.html']) {
     assert.equal(route(www, path).uri, path)
   }
-  assert.equal(route(www, '/administrator').uri, '/administrator.html')
+  for (const path of ['/admin', '/admin/x', '/api/admin/session']) {
+    assert.equal(route(www, path).uri, `${path}.html`)
+  }
   assert.equal(route(www, '/articles/one').uri, '/articles/one.html')
   assert.equal(route('til.cottongeeks.com', '/archive/2025-02').uri, '/archive/2025-02.html')
 })
 
 await test('the site stacks create only the admin runtime role', () => {
   til.resourceCountIs('AWS::IAM::Role', 0)
-  template.resourceCountIs('AWS::IAM::Role', 1)
-  template.hasResourceProperties('AWS::IAM::Role', {
+  template.resourceCountIs('AWS::IAM::Role', 0)
+  admin.resourceCountIs('AWS::IAM::Role', 1)
+  admin.hasResourceProperties('AWS::IAM::Role', {
     AssumeRolePolicyDocument: {
       Statement: [{ Action: 'sts:AssumeRole', Principal: { Service: 'lambda.amazonaws.com' } }],
     },

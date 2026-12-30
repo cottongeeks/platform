@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { clientId } from './contract'
 import { AdminRoutes, SESSION_COOKIE } from './server'
 
-const origin = 'https://www.cottongeeks.com'
+const origin = 'https://admin.cottongeeks.com'
 const secret = 'a-session-secret-that-is-long-enough'
 const gmail = 'deepak.jois@gmail.com'
 const workspace = 'debugjois@cottongeeks.com'
@@ -14,8 +14,8 @@ const keys = await generateKeyPair('RS256')
 const admin = HttpRouter.toWebHandler(AdminRoutes.pipe(Layer.provide(HttpServer.layerServices)))
 const request = (path: string, init?: RequestInit) =>
   admin.handler(new Request(origin + path, init))
-const session = '/api/admin/session'
-const articles = '/api/admin/articles'
+const session = '/api/session'
+const articles = '/api/articles'
 
 beforeAll(async () => {
   vi.stubEnv('ADMIN_SESSION_SECRET', secret)
@@ -72,7 +72,10 @@ describe('admin session', () => {
     const list = await request(articles, { headers })
     expect(list.headers.get('cache-control')).toBe('private, no-store')
     expect(await list.json()).toContainEqual(
-      expect.objectContaining({ path: '/articles/2024-06-22-demo', draft: true }),
+      expect.objectContaining({
+        url: 'https://www.cottongeeks.com/articles/2024-06-22-demo',
+        draft: true,
+      }),
     )
     const logout = await request(session, { method: 'DELETE', headers })
     expect(await logout.json()).toEqual({ session: null })
@@ -117,7 +120,7 @@ describe('admin session', () => {
     for (const method of ['POST', 'DELETE']) {
       const response = await request(session, {
         method,
-        headers: { origin: 'https://example.org' },
+        headers: { origin: 'https://www.cottongeeks.com' },
       })
       expect(response.status).toBe(400)
       expect(response.headers.has('set-cookie')).toBe(false)
@@ -125,8 +128,10 @@ describe('admin session', () => {
   })
 
   it('keeps drafts private without a valid, allowed session and clears stale cookies', async () => {
-    const shell = await request('/admin')
-    expect(await shell.text()).not.toContain('/articles/')
+    const shell = await request('/')
+    const html = await shell.text()
+    expect(html).toContain('src="/app.js"')
+    expect(html).not.toContain('/articles/')
     const stale = await new SignJWT({})
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('other@example.com')
@@ -143,7 +148,7 @@ describe('admin session', () => {
   })
 
   it('answers 404, never cached, for any other path', async () => {
-    const response = await request('/admin/x')
+    const response = await request('/admin')
     expect(response.status).toBe(404)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
   })

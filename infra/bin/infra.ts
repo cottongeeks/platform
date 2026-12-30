@@ -10,7 +10,7 @@ import { Website } from '../lib/website.ts'
 
 const app = new App()
 const env = { region: 'us-east-1' } // CloudFront certificates must be in this region.
-// Stage the Web Function ZIP before deploying production. Static publishers
+// Stage the Web Function ZIP before deploying admin. Static publishers
 // have no access to this bucket.
 const code = new Stack(app, 'CottongeeksAdminCode', {
   env,
@@ -23,15 +23,21 @@ const adminBucket = new s3.Bucket(code, 'Packages', {
 })
 new CfnOutput(code, 'BucketName', { value: adminBucket.bucketName })
 
-new Website(app, 'CottongeeksProduction', {
-  site: { subdomain: 'www', adminBucket },
+// Site stacks have no CDK assets. Deploy directly with the operator's credentials.
+new Website(app, 'CottongeeksAdmin', {
+  site: { subdomain: 'admin', adminBucket },
   env,
-  synthesizer: new BootstraplessSynthesizer(),
+  synthesizer: new LegacyStackSynthesizer(),
+})
+
+new Website(app, 'CottongeeksProduction', {
+  site: { subdomain: 'www' },
+  env,
+  synthesizer: new LegacyStackSynthesizer(),
 })
 
 new Website(app, 'CottongeeksTil', {
   site: { subdomain: 'til' },
   env,
-  // This stack has no CDK assets. Deploy directly with the operator's credentials.
   synthesizer: new LegacyStackSynthesizer(),
 })

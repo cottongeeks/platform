@@ -29,9 +29,6 @@ function handler(event) {
     }
   }
 
-  // Forward admin routes to the Web Function exactly as the Effect router expects.
-  if (uri === '/admin' || uri.startsWith('/admin/') || uri.startsWith('/api/admin/')) return request
-
   // Astro emits /articles.html. Leave the root, file extensions and query parameters alone.
   if (/\/[^/.]+$/.test(uri)) request.uri += '.html'
   return request

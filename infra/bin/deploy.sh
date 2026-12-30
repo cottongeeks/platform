@@ -11,15 +11,28 @@ deploy() {
     --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset "$@"
 }
 
-# Bootstrap only the new site. CI subsequently compares each stack independently.
-til_digest=$(shasum -a 256 cdk.out/CottongeeksTil.template.json | cut -d' ' -f1)
-if [[ ${1:-} == --til ]]; then
-  exec cdk deploy --app cdk.out CottongeeksTil --exclusively --parameters "DeploymentHash=$til_digest"
+static_digest() {
+  shasum -a 256 "cdk.out/$1.template.json" | cut -d' ' -f1
+}
+
+# Bootstrap only the selected site. CI subsequently compares each stack independently.
+site=''
+case ${1:-} in
+  --production) site=CottongeeksProduction ;;
+  --til) site=CottongeeksTil ;;
+  --admin|--check|'') ;;
+  *) echo "Unknown deployment target: $1" >&2; exit 1 ;;
+esac
+if [[ -n $site ]]; then
+  digest=$(static_digest "$site")
+  exec cdk deploy --app cdk.out "$site" --exclusively --parameters "DeploymentHash=$digest"
 fi
 
-digest=$(shasum -a 256 cdk.out/Cottongeeks{AdminCode,Production}.template.json \
+admin_digest=$(shasum -a 256 cdk.out/Cottongeeks{AdminCode,Admin}.template.json \
   ../apps/admin/dist/admin.zip | shasum -a 256 | cut -d' ' -f1)
-if [[ ${1:-} == --check || ${GITHUB_ACTIONS:-} == true ]]; then
+if [[ ${1:-} != --admin ]]; then
+  production_digest=$(static_digest CottongeeksProduction)
+  til_digest=$(static_digest CottongeeksTil)
   # Recheck under the workflow lock in case a retry reused an earlier comparison.
   outputs() {
     aws cloudformation describe-stacks --stack-name "$1" --query 'Stacks[0].Outputs' --output json | \
@@ -27,12 +40,14 @@ if [[ ${1:-} == --check || ${GITHUB_ACTIONS:-} == true ]]; then
   }
   production=$(outputs CottongeeksProduction)
   til=$(outputs CottongeeksTil)
-  deployed=$(jq -er .DeploymentDigest <<< "$production")
+  production_deployed=$(jq -er .DeploymentDigest <<< "$production")
   til_deployed=$(jq -er .DeploymentDigest <<< "$til")
+  admin_deployed=$(outputs CottongeeksAdmin | jq -er .DeploymentDigest)
   if [[ ${1:-} == --check ]]; then
     jq -er '"production_bucket=" + (.ProductionBucket // error("Missing website bucket"))' <<< "$production"
     jq -er '"til_bucket=" + (.ProductionBucket // error("Missing TIL bucket"))' <<< "$til"
-    if [[ "$deployed" == "$digest" && "$til_deployed" == "$til_digest" ]]; then
+    if [[ "$production_deployed" == "$production_digest" && "$til_deployed" == "$til_digest" &&
+          "$admin_deployed" == "$admin_digest" ]]; then
       echo 'changed=false'
     else
       echo 'changed=true'
@@ -42,7 +57,10 @@ if [[ ${1:-} == --check || ${GITHUB_ACTIONS:-} == true ]]; then
   if [[ "$til_deployed" != "$til_digest" ]]; then
     deploy CottongeeksTil --parameter-overrides "DeploymentHash=$til_digest"
   fi
-  if [[ "$deployed" == "$digest" ]]; then exit 0; fi
+  if [[ "$production_deployed" != "$production_digest" ]]; then
+    deploy CottongeeksProduction --parameter-overrides "DeploymentHash=$production_digest"
+  fi
+  if [[ "$admin_deployed" == "$admin_digest" ]]; then exit 0; fi
 fi
 
 # The Web Function must be able to fetch the exact ZIP before creating a revision.
@@ -55,4 +73,8 @@ if [[ -z "$version" || "$version" == None || "$version" == null ]]; then
   echo 'S3 did not return an admin package version. Check bucket versioning.' >&2
   exit 1
 fi
-deploy CottongeeksProduction --parameter-overrides "AdminCodeVersion=$version" "DeploymentHash=$digest"
+if [[ ${1:-} == --admin ]]; then
+  exec cdk deploy --app cdk.out CottongeeksAdmin --exclusively --require-approval never \
+    --parameters "AdminCodeVersion=$version" --parameters "DeploymentHash=$admin_digest"
+fi
+deploy CottongeeksAdmin --parameter-overrides "AdminCodeVersion=$version" "DeploymentHash=$admin_digest"

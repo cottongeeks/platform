@@ -32,7 +32,7 @@ The static site and its content belong in `apps/website/`. Paths in this section
 ## Admin
 
 - Keep the Effect server, Effect UI client and session types in `apps/admin/`. Bundle separately from Astro and exclude the development bypass from production. See [local admin setup](README.md#run-the-local-admin).
-- Check `AdminEmail` on Google sign-in and on every session read. Keep admin responses `private, no-store` and CloudFront's cookie allowlist in sync with `server.ts`. Exclude `/admin`, `/admin/*` and `/api/admin/*` from the `.html` rewrite.
+- Check `AdminEmail` on Google sign-in and on every session read. Keep admin responses `private, no-store` and CloudFront's cookie allowlist in sync with `server.ts`. Route all `admin.cottongeeks.com` paths directly to the Web Function without Astro rewrites.
 
 ## Infrastructure and deployment
 

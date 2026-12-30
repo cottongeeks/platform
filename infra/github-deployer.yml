@@ -4,6 +4,8 @@ Parameters:
     Type: String
   TilDistributionId:
     Type: String
+  AdminDistributionId:
+    Type: String
   ProductionBucket:
     Type: String
   TilBucket:
@@ -41,6 +43,7 @@ Resources:
                   - cloudformation:DeleteChangeSet
                 Resource:
                   - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/CottongeeksAdminCode/*
+                  - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/CottongeeksAdmin/*
                   - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/CottongeeksProduction/*
                   - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/CottongeeksTil/*
               # Each publishing session further restricts access to its own site.
@@ -87,6 +90,7 @@ Resources:
                 Resource:
                   - !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistributionId}
                   - !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${TilDistributionId}
+                  - !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${AdminDistributionId}
                   - !Sub arn:aws:cloudfront::${AWS::AccountId}:function/us-east-1CottongeeksProductionRoutes*
                   - !Sub arn:aws:cloudfront::${AWS::AccountId}:function/us-east-1CottongeeksTilRoutes*
               - Effect: Allow
@@ -123,7 +127,7 @@ Resources:
                   - lambda:GetPolicy
                   - lambda:AddPermission
                   - lambda:RemovePermission
-                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:web-function/CottongeeksProductionAdmin*
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:web-function/CottongeeksAdmin*
               - Effect: Allow
                 Action:
                   - logs:CreateLogGroup
@@ -131,7 +135,7 @@ Resources:
                   - logs:ListTagsForResource
                   - logs:TagResource
                   - logs:UntagResource
-                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:CottongeeksProduction-AdminLogGroup*
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:CottongeeksAdmin-AdminLogGroup*
               - Effect: Allow
                 Action:
                   - secretsmanager:CreateSecret
@@ -141,7 +145,7 @@ Resources:
                   - secretsmanager:DeleteSecret
                   - secretsmanager:TagResource
                   - secretsmanager:UntagResource
-                Resource: !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:CottongeeksProduction-AdminSessionSecret-*
+                Resource: !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:CottongeeksAdmin-AdminSessionSecret-*
                 Condition:
                   Bool:
                     aws:ViaAWSService: 'true'
@@ -154,16 +158,16 @@ Resources:
                   - iam:ListAttachedRolePolicies
                   - iam:TagRole
                   - iam:UntagRole
-                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksProduction-AdminServiceRole*
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksAdmin-AdminServiceRole*
               - Effect: Allow
                 Action: [iam:AttachRolePolicy, iam:DetachRolePolicy]
-                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksProduction-AdminServiceRole*
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksAdmin-AdminServiceRole*
                 Condition:
                   ArnEquals:
                     iam:PolicyARN: arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
               - Effect: Allow
                 Action: iam:PassRole
-                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksProduction-AdminServiceRole*
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksAdmin-AdminServiceRole*
                 Condition:
                   StringEquals:
                     iam:PassedToService: lambda.amazonaws.com

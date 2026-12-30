@@ -256,7 +256,7 @@ const Admin = Html.component({
               articles.map(article =>
                 h.tr.children(
                   h.td(article.date),
-                  h.td.children(h.a.attr('href', article.path).children(article.title)),
+                  h.td.children(h.a.attr('href', article.url).children(article.title)),
                   h.td.children(
                     article.draft ? h.span.class('warning').children('draft') : 'published',
                   ),

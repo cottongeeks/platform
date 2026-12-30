@@ -44,7 +44,7 @@ a:hover, button:hover { color: #cdd6f4; }
   td:nth-child(2) { grid-area: 1 / 1 / 2 / 3; font-size: 1rem; overflow-wrap: anywhere; }
 }
 </style>
-<script type="module" src="/admin/app.js"></script>
+<script type="module" src="/app.js"></script>
 </head>
 <body><noscript>Enable JavaScript to sign in with Google.</noscript></body>
 </html>`,
