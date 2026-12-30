@@ -8,7 +8,7 @@ description: In which I describe the setup in AWS for this website, which costs 
 
 Here is an overview of all the major components involved in building and running this site:
 
-![Website Diagram](../../images/website_diagram.png)
+![Website Diagram](./attachments/running-a-static-website-in-aws-for-55-cents/website_diagram.png)
 
 Apart from the code which is hosted in Github, all of the other components are hosted in Amazon Web Services (AWS). I find it amazing that at the moment this costs me a mere 55¢ (yes that's \$0.55) to build and operate. Moreover, _all_ of the \$0.55 goes towards the cost of a Route53 hosted zone that supports DNS routing for the site domain _cottongeeks.com_.
 
@@ -72,7 +72,7 @@ This is fairly simple with the AWS CLI inside of the [same Github Action](https:
 
 I used [AWS Certificate Manager](https://aws.amazon.com/certificate-manager/) to provision a free SSL/TLS certificate for use with AWS.
 
-![AWS Certificate Manager](../../images/aws_cert_manager.png)
+![AWS Certificate Manager](./attachments/running-a-static-website-in-aws-for-55-cents/aws_cert_manager.png)
 
 Once the certificate is provisioned, it can be used by Cloudfront to serve the site over HTTPS. There is another additional step to validate the domain via DNS validation, but that is mostly automated if you are managing the domain via Route53.
 
@@ -80,7 +80,7 @@ Once the certificate is provisioned, it can be used by Cloudfront to serve the s
 
 I created a pretty standard Cloudfront distribution, and chose to automatically redirect HTTP to HTTPS. I also attached the SSL certificate from the previous step.
 
-![Cloudfront Distribution](../../images/cloudfront_distribution.png)
+![Cloudfront Distribution](./attachments/running-a-static-website-in-aws-for-55-cents/cloudfront_distribution.png)
 
 ### Pretty URLs and Auto Redirections
 
@@ -150,7 +150,7 @@ There are other (albeit more clunkier) ways to achieve this. For example my [per
 
 I used a [Route53 Hosted Zone](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zones-working-with.html) to manage DNS records for the cottongeeks.com domain. Route53 allows A records to be aliased to a CloudFront distribution. I aliased both `cottongeeks.com` and `www.cottongeeks.com` to the same distribution we created above.
 
-![Hosted Zone](../../images/hosted_zone_alias_cf.png)
+![Hosted Zone](./attachments/running-a-static-website-in-aws-for-55-cents/hosted_zone_alias_cf.png)
 
 ## Testing
 

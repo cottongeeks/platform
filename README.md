@@ -33,6 +33,18 @@ description: A short summary for readers and the RSS feed.
 
 Put a YouTube or X URL in its own paragraph to embed it. See [the demo article](apps/website/src/content/articles/demo.md) for math and interactive components such as `<Counter initial={5} />`.
 
+### Article images
+
+Store images in `apps/website/src/content/articles/attachments/<slug>/`, using the article's `slug` from its frontmatter. Keep site-wide assets such as favicons in `apps/website/public/`.
+
+Use a relative path and descriptive alt text in the article, as in `demo.md`:
+
+```md
+![Neovim start screen with shortcuts and recent files](./attachments/demo/nvim_scratch.png)
+```
+
+Astro optimizes the image at build time and writes the generated `/_astro/` URL into the HTML. A path starting with `/` bypasses this processing.
+
 ## Run the local admin
 
 `npm run admin` starts a separate Effect server on `localhost:4322`. It reads the Markdown files on each request, including drafts. Override `HOST`, `PORT` or `ARTICLES_DIR` as needed. The admin is not deployed.

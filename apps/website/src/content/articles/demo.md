@@ -74,4 +74,4 @@ https://x.com/vikhyatk/status/1915356257164419168
 
 ## Images
 
-![Image](../../images/nvim_scratch.png)
+![Neovim start screen with shortcuts and recent files](./attachments/demo/nvim_scratch.png)
