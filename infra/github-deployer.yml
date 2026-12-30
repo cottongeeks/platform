@@ -1,8 +1,12 @@
-Description: GitHub OIDC access for Cottongeeks infrastructure releases
+Description: GitHub OIDC access for Cottongeeks site and infrastructure releases
 Parameters:
   DistributionId:
     Type: String
   TilDistributionId:
+    Type: String
+  ProductionBucket:
+    Type: String
+  TilBucket:
     Type: String
 Resources:
   Deployer:
@@ -39,6 +43,17 @@ Resources:
                   - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/CottongeeksAdminCode/*
                   - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/CottongeeksProduction/*
                   - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/CottongeeksTil/*
+              # Each publishing session further restricts access to its own site.
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource:
+                  - !Sub arn:aws:s3:::${ProductionBucket}
+                  - !Sub arn:aws:s3:::${TilBucket}
+              - Effect: Allow
+                Action: [s3:PutObject, s3:DeleteObject]
+                Resource:
+                  - !Sub arn:aws:s3:::${ProductionBucket}/*
+                  - !Sub arn:aws:s3:::${TilBucket}/*
               - Effect: Allow
                 Action: [s3:PutObject, s3:GetObject, s3:GetObjectVersion]
                 Resource: arn:aws:s3:::cottongeeksadmincode-packages*/admin.zip
@@ -158,3 +173,6 @@ Resources:
                 Condition:
                   StringEquals:
                     iam:PassedToService: lambda.amazonaws.com
+Outputs:
+  DeployerArn:
+    Value: !GetAtt Deployer.Arn

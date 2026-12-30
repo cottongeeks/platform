@@ -21,13 +21,17 @@ digest=$(shasum -a 256 cdk.out/Cottongeeks{AdminCode,Production}.template.json \
   ../apps/admin/dist/admin.zip | shasum -a 256 | cut -d' ' -f1)
 if [[ ${1:-} == --check || ${GITHUB_ACTIONS:-} == true ]]; then
   # Recheck under the workflow lock in case a retry reused an earlier comparison.
-  deployed=$(aws cloudformation describe-stacks --stack-name CottongeeksProduction \
-    --query 'Stacks[0].Outputs[?OutputKey==`DeploymentDigest`].OutputValue | [0]' --output text)
-  til=$(aws cloudformation describe-stacks --stack-name CottongeeksTil \
-    --query 'Stacks[0].Outputs' --output json | jq -e 'map({key: .OutputKey, value: .OutputValue}) | from_entries')
+  outputs() {
+    aws cloudformation describe-stacks --stack-name "$1" --query 'Stacks[0].Outputs' --output json | \
+      jq -e 'map({key: .OutputKey, value: .OutputValue}) | from_entries'
+  }
+  production=$(outputs CottongeeksProduction)
+  til=$(outputs CottongeeksTil)
+  deployed=$(jq -er .DeploymentDigest <<< "$production")
   til_deployed=$(jq -er .DeploymentDigest <<< "$til")
   if [[ ${1:-} == --check ]]; then
-    jq -r '"til_bucket=\(.ProductionBucket)\ntil_role=\(.PublisherArn)"' <<< "$til"
+    jq -er '"production_bucket=" + (.ProductionBucket // error("Missing website bucket"))' <<< "$production"
+    jq -er '"til_bucket=" + (.ProductionBucket // error("Missing TIL bucket"))' <<< "$til"
     if [[ "$deployed" == "$digest" && "$til_deployed" == "$til_digest" ]]; then
       echo 'changed=false'
     else

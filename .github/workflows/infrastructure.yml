@@ -2,10 +2,6 @@ name: Deploy infrastructure
 
 on:
   workflow_call:
-    inputs:
-      role:
-        required: true
-        type: string
 
 # Never interrupt a stack update or let two releases update production together.
 concurrency:
@@ -35,7 +31,7 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@v6
         if: steps.main.outputs.sha == github.sha
         with:
-          role-to-assume: ${{ inputs.role }}
+          role-to-assume: ${{ vars.PRODUCTION_ROLE_ARN }}
           aws-region: us-east-1
 
       - name: Deploy production stacks

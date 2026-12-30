@@ -86,11 +86,13 @@ npm run synth
 
 On `main`, a successful run uploads hashed assets first and keeps older ones for cached pages. It then syncs pages and removes obsolete files. CloudFront caches pages for up to five minutes. To republish, run [CI](https://github.com/cottongeeks/platform/actions/workflows/ci.yml) manually on `main`.
 
-A separate [TIL job](.github/scripts/publish-til.sh) compares the paths and bytes in the tested build against the last successful upload. An unchanged build reads the marker under `_deploy/` without writing to S3. Changed output from shared CSS or Markdown counts, even when no notes changed. CI reads the bucket and publishing role from the `CottongeeksTil` stack.
+A separate [TIL job](.github/scripts/publish-til.sh) compares the paths and bytes in the tested build against the last successful upload. An unchanged build reads the marker under `_deploy/` without writing to S3. Changed output from shared CSS or Markdown counts, even when no notes changed.
 
 ## Infrastructure
 
-The [shared CDK stack](infra/lib/website.ts) gives each site its own private bucket, CloudFront distribution, certificate, DNS record and publishing role. Only `www` handles the apex redirect and admin. Both publishers trust GitHub OIDC for this repository's `main` branch and can list, write and delete only in their own bucket.
+The [shared CDK stack](infra/lib/website.ts) gives each site its own private bucket, CloudFront distribution, certificate and DNS record. Only `www` handles the apex redirect and admin.
+
+All deployment jobs assume [CottongeeksInfrastructure](infra/github-deployer.yml) via GitHub OIDC on this repository's `main` branch. The comparison session can only describe the two site stacks. It reads each stack's `ProductionBucket` output. Each publishing session can only list, write and delete in its own bucket. Only the infrastructure job uses the full deployment policy. The admin Lambda runs under its own execution role.
 
 On `main`, CI compares the TIL template independently of the two website templates and admin ZIP. The serialized [infrastructure workflow](.github/workflows/infrastructure.yml) skips superseded commits and rechecks both digests before deploying only the changed stacks. To retry, run **CI** manually on `main`.
 
@@ -100,21 +102,14 @@ Run CDK from the orb with operator credentials while CI is idle. All stacks use 
 
 1. Verify `aws sts get-caller-identity` against the account hosting `CottongeeksProduction`. Run `npm run deploy:til -w infra` to create `CottongeeksTil` without touching `www`.
 2. Read `ProductionBucket` from `aws cloudformation describe-stacks --region us-east-1 --stack-name CottongeeksTil`. Set `BUCKET` to that output and run `bash .github/scripts/publish-til.sh` from the root with the tested build. Verify the homepage and a monthly archive over HTTPS.
-3. Deploy [infra/github-deployer.yml](infra/github-deployer.yml) as `CottongeeksGitHubDeployer` with `CAPABILITY_NAMED_IAM`. Pass `DistributionId` and `TilDistributionId` from the `DistributionId` outputs of `CottongeeksProduction` and `CottongeeksTil` respectively. CI assumes `CottongeeksInfrastructure` in the publisher's account and cannot update its own permissions.
-4. Use CI for subsequent publishes and infrastructure updates. If a change needs new permissions, review and apply the scoped role change separately before shipping.
+3. Deploy [infra/github-deployer.yml](infra/github-deployer.yml) as `CottongeeksGitHubDeployer` with `CAPABILITY_NAMED_IAM`. Use the `DistributionId` and `ProductionBucket` outputs of `CottongeeksProduction` for the parameters of the same names. Pass the equivalent outputs of `CottongeeksTil` as `TilDistributionId` and `TilBucket`. Repeat this step if a site is recreated.
+4. Set the GitHub Actions repository variable `PRODUCTION_ROLE_ARN` to the `DeployerArn` output of `CottongeeksGitHubDeployer`. Use CI for subsequent publishes and infrastructure updates. CI cannot update its own permissions. Review and apply any changes to the role separately before shipping.
 
 ### Main website
 
 For the initial website deployment, `npm run deploy:production -w infra` deploys `CottongeeksAdminCode` first, uploads the ZIP to its private versioned bucket and pins the Lambda Web Function in `CottongeeksProduction` to that version. The production stack generates a signing key in Secrets Manager. CloudFront signs requests to the IAM-protected endpoint for `/admin`, `/admin/*` and `/api/admin/*`, forwards the session cookie and disables caching.
 
 The ZIP includes the Markdown snapshot, so article edits refresh the admin list. Website-only changes such as CSS or images skip infrastructure deployment. The [viewer request function](infra/functions/viewer-request.js) is part of the production template. It redirects the apex domain to `www`, removes trailing slashes except at the root, and maps extensionless static paths to `.html` files. Redirects drop query strings.
-
-If `CottongeeksProduction` is recreated, refresh these GitHub Actions variables:
-
-| Repository variable   | Stack output       |
-| --------------------- | ------------------ |
-| `PRODUCTION_BUCKET`   | `ProductionBucket` |
-| `PRODUCTION_ROLE_ARN` | `PublisherArn`     |
 
 ## Dependency updates
 
