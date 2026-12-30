@@ -4,8 +4,8 @@
 
 ## What to read
 
-- [Articles](https://www.cottongeeks.com/articles) are longer pieces on software engineering, from running Python scripts with `uv` to hosting this site on AWS. You can also follow the [RSS feed](https://www.cottongeeks.com/rss.xml).
-- [Things I learned](https://til.cottongeeks.com) collects short, timestamped notes. The homepage shows the six latest entries in full. The [archive](https://til.cottongeeks.com/archive) groups all entries by month.
+- [Articles](https://www.cottongeeks.com/articles) are longer pieces. You can also follow the [RSS feed](https://www.cottongeeks.com/rss.xml).
+- [Things I learned](https://til.cottongeeks.com) collects short, timestamped notes.
 
 ## How the sites fit together
 
