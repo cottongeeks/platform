@@ -38,6 +38,9 @@ The static site and its content belong in `apps/website/`. Paths in this section
 
 - Keep Astro's `build.format: 'file'` in sync with `infra/functions/viewer-request.js`. Preserve the apex redirect, slash handling and extensionless paths. Test routing in `infra/test/website.test.ts`.
 - Upload `_astro/` first and exclude it from the page sync's `--delete`. Cached HTML can still reference older hashed files.
-- [Deploy each new site once](README.md#first-deployment) with CDK from an authorized orb using operator credentials before shipping its workflow. Publish the first build and scope `CottongeeksGitHubDeployer` to the new resources. CI cannot grant itself access.
+- Reuse `CottongeeksInfrastructure` for every CI deployment in this repository. Do not create additional deployment roles. Keep runtime roles separate.
+- Restrict each publishing job to its own S3 bucket with an IAM session policy.
+- [Deploy each new site once](README.md#first-deployment) with CDK from an authorized orb using operator credentials. Publish the first build before shipping its workflow.
+- When infrastructure changes require new CI permissions, grant only the necessary actions on the affected resources in [infra/github-deployer.yml](infra/github-deployer.yml). Use operator credentials from the orb to update the `CottongeeksGitHubDeployer` stack separately before shipping dependent changes. CI cannot grant itself access.
 - Use CI on `main` for subsequent releases. Compare each site's actual build with its last successful deployment, including shared inputs. Keep the admin ZIP reproducible for the [infrastructure comparison](README.md#infrastructure).
 - Use the AWS CLI for resource and log checks. Verify the account with `aws sts get-caller-identity` first. If signed out, stop and ask the user to sign in separately. Prefer `aws logs start-query` for log searches, especially UUIDs.
