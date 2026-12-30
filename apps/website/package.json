@@ -1,0 +1,40 @@
+{
+  "name": "@cottongeeks/website",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "admin": "node src/admin/main.ts",
+    "astro": "astro",
+    "sync": "astro sync",
+    "typecheck": "astro sync && tsc --noEmit --runExternalCode -p tsconfig.check.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@astrojs/markdown-satteri": "^0.5.1",
+    "@astrojs/rss": "^4.0.20",
+    "@effect/platform-node": "^4.2.3",
+    "@primer/octicons": "^19.44.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@webtui/css": "^0.1.10",
+    "@webtui/theme-catppuccin": "^0.0.5",
+    "astro": "^7.5.5",
+    "effect": "^4.2.3",
+    "github-slugger": "^2.0.0",
+    "katex": "^0.19.5",
+    "satteri": "^0.12.0",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@effect/vitest": "^4.2.3",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite-plugin-oxlint": "^2.2.1",
+    "vitest": "^5.1.2"
+  }
+}

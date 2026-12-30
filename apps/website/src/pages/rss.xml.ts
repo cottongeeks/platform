@@ -4,7 +4,7 @@ import { getCollection } from 'astro:content'
 import { articlePath } from '../domain/Article'
 
 export async function GET(context: APIContext) {
-  const site = context.site ?? 'https://www.cottongeeks.com'
+  const site = context.site ?? context.url.origin
   const articles = await getCollection('articles', ({ data }) => !data.draft)
 
   return rss({

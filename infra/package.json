@@ -1,0 +1,20 @@
+{
+  "name": "@cottongeeks/infra",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "synth": "cdk synth --quiet",
+    "test": "node --test test/*.test.ts",
+    "deploy": "npm run typecheck && npm run synth && aws cloudformation deploy --region us-east-1 --stack-name CottongeeksBeta --template-file cdk.out/CottongeeksBeta.template.json --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.280.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "aws-cdk": "^2.1153.0",
+    "typescript": "~5.9.3"
+  }
+}

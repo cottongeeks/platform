@@ -1,5 +1,16 @@
 version: 2
 updates:
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'thursday'
+    cooldown:
+      default-days: 3
+    groups:
+      npm:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
@@ -7,7 +18,6 @@ updates:
       day: 'thursday'
     cooldown:
       default-days: 3
-    # Majors stay in their own PRs, which are not merged automatically.
     groups:
       github-actions:
         patterns: ['*']

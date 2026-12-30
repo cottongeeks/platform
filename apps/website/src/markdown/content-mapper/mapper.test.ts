@@ -1,6 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -32,13 +31,12 @@ export const components = {
 // errors while any file has a syntax error, so a call checks one kind or the
 // other.
 const check = (articles: Record<string, string>) => {
-  const dir = mkdtempSync(join(tmpdir(), 'cg-mapper-'))
+  // Resolve the fixture's imports through the same workspace as the article components.
+  const dir = mkdtempSync(join(repo, 'cg-mapper-'))
   try {
     for (const [file, markdown] of Object.entries(articles))
       writeFileSync(join(dir, file), markdown)
     writeFileSync(join(dir, 'components.ts'), fixtureComponents)
-    // So the map's `effect` imports resolve.
-    symlinkSync(join(repo, 'node_modules'), join(dir, 'node_modules'))
     writeFileSync(
       join(dir, 'tsconfig.json'),
       JSON.stringify({
@@ -60,7 +58,7 @@ const check = (articles: Record<string, string>) => {
       }),
     )
     const tsc = spawnSync(
-      join(repo, 'node_modules/.bin/tsc'),
+      'tsc',
       ['--noEmit', '--runExternalCode', '--pretty', 'false', '-p', '.'],
       { cwd: dir, encoding: 'utf8' },
     )

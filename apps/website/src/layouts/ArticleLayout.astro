@@ -21,7 +21,7 @@ const articleUrl = new URL(articlePath(article), Astro.site).href
   <meta
     slot="head"
     property="og:image"
-    content="https://www.cottongeeks.com/android-chrome-512x512.png"
+    content={new URL('/android-chrome-512x512.png', Astro.site).href}
   />
   <meta slot="head" property="og:url" content={articleUrl} />
   <meta slot="head" name="twitter:card" content="summary_large_image" />
