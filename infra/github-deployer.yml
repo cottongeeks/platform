@@ -145,12 +145,6 @@ Resources:
                 Condition:
                   Bool:
                     aws:ViaAWSService: 'true'
-              # CloudFormation reads the existing roles for the PublisherArn outputs.
-              - Effect: Allow
-                Action: iam:GetRole
-                Resource:
-                  - !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksProduction-Publisher*
-                  - !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksTil-Publisher*
               - Effect: Allow
                 Action:
                   - iam:CreateRole

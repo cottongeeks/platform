@@ -18,7 +18,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3'
 import { CfnSecret } from 'aws-cdk-lib/aws-secretsmanager'
 import type { Construct } from 'constructs'
 
-// Each hostname has its own stack and publisher. Only www serves the apex and admin.
+// Each hostname has its own stack. Only www serves the apex and admin.
 type Site = { subdomain: 'www'; adminBucket: s3.IBucket } | { subdomain: 'til' }
 
 export class Website extends Stack {
@@ -135,31 +135,7 @@ export class Website extends Stack {
       apex.applyRemovalPolicy(RemovalPolicy.RETAIN)
     }
 
-    // GitHub's immutable subject includes both owner and repository IDs.
-    const issuer = 'token.actions.githubusercontent.com'
-    const publisher = new iam.Role(this, 'Publisher', {
-      assumedBy: new iam.FederatedPrincipal(
-        `arn:aws:iam::${this.account}:oidc-provider/${issuer}`,
-        {
-          StringEquals: {
-            [`${issuer}:aud`]: 'sts.amazonaws.com',
-            [`${issuer}:sub`]: 'repo:cottongeeks@199888681/platform@1518189453:ref:refs/heads/main',
-          },
-        },
-        'sts:AssumeRoleWithWebIdentity',
-      ),
-    })
-    publisher.addToPrincipalPolicy(
-      new iam.PolicyStatement({ actions: ['s3:ListBucket'], resources: [bucket.bucketArn] }),
-    )
-    publisher.addToPrincipalPolicy(
-      new iam.PolicyStatement({
-        actions: ['s3:PutObject', 's3:DeleteObject'],
-        resources: [bucket.arnForObjects('*')],
-      }),
-    )
     new CfnOutput(this, 'ProductionBucket', { value: bucket.bucketName })
-    new CfnOutput(this, 'PublisherArn', { value: publisher.roleArn })
     new CfnOutput(this, 'DistributionId', { value: distribution.distributionId })
     // CloudFormation rolls this back with the stack if a deployment fails.
     new CfnOutput(this, 'DeploymentDigest', {

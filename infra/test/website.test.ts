@@ -160,22 +160,12 @@ await test('the viewer redirects the apex before trimming slashes and rewrites o
   assert.equal(route('til.cottongeeks.com', '/archive/2025-02').uri, '/archive/2025-02.html')
 })
 
-await test('only the platform main branch can assume either publishing role', () => {
-  for (const site of [template, til])
-    site.hasResourceProperties('AWS::IAM::Role', {
-      AssumeRolePolicyDocument: {
-        Statement: [
-          {
-            Action: 'sts:AssumeRoleWithWebIdentity',
-            Condition: {
-              StringEquals: {
-                'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-                'token.actions.githubusercontent.com:sub':
-                  'repo:cottongeeks@199888681/platform@1518189453:ref:refs/heads/main',
-              },
-            },
-          },
-        ],
-      },
-    })
+await test('the site stacks create only the admin runtime role', () => {
+  til.resourceCountIs('AWS::IAM::Role', 0)
+  template.resourceCountIs('AWS::IAM::Role', 1)
+  template.hasResourceProperties('AWS::IAM::Role', {
+    AssumeRolePolicyDocument: {
+      Statement: [{ Action: 'sts:AssumeRole', Principal: { Service: 'lambda.amazonaws.com' } }],
+    },
+  })
 })
