@@ -1,0 +1,19 @@
+---
+import Layout from '../Layout.astro'
+import { months } from '../notes'
+---
+
+<Layout title="Archive">
+  <ol class="months">
+    {months.map(month => (
+      <li>
+        <a href={month.path}>
+          {month.title}
+          <span>
+            {month.entries.length} {month.entries.length === 1 ? 'entry' : 'entries'}
+          </span>
+        </a>
+      </li>
+    ))}
+  </ol>
+</Layout>

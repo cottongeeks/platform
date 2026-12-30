@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 220">
+  <defs>
+    <linearGradient id="ink" x2="0.3" y2="1">
+      <stop stop-color="#f57860"/><stop offset=".52" stop-color="#dd5544"/><stop offset="1" stop-color="#932f29"/>
+    </linearGradient>
+    <g id="petal">
+      <path fill="url(#ink)" d="M0 2C-7-1-19-11-16-22Q-13-34-2-30L0-28Q11-36 15-24C18-16 12-4 0 2"/>
+      <path fill="none" stroke="#ffae83" stroke-width=".65" opacity=".55" d="M-1-3Q-8-12-10-22M0-4Q-4-12-3-25M2-5Q6-11 9-23"/>
+    </g>
+    <g id="stamen" fill="#ffe0a4">
+      <path fill="none" stroke="#ffc68a" stroke-width=".8" d="M0 0Q-1-7-5-10M0 0Q0-6 2-14M0 0L6-7"/>
+      <circle cx="-5" cy="-10" r="1.4"/><circle cx="2" cy="-14" r="1.2"/><circle cx="6" cy="-7" r="1"/>
+    </g>
+    <g id="bloom">
+      <use href="#petal" transform="rotate(75)"/><use href="#petal" transform="rotate(218)"/>
+      <use href="#petal" transform="rotate(144) scale(1 .92)"/><use href="#petal" transform="rotate(286)"/><use href="#petal"/>
+      <use href="#stamen"/><use href="#stamen" transform="rotate(70)"/><use href="#stamen" transform="rotate(142)"/>
+      <use href="#stamen" transform="rotate(214)"/><use href="#stamen" transform="rotate(286)"/><circle r="2.8" fill="#f2ad70"/>
+    </g>
+    <g id="bud">
+      <path fill="url(#ink)" d="M0 0C-17-12-5-26 3-19Q12-13 0 0"/>
+      <path fill="#a27c5e" d="M0 2Q-5-1-6-8L0-3L5-7Q4-2 0 2"/>
+    </g>
+  </defs>
+  <path fill="#98795b" d="M340 190Q309 169 277 162L230 134Q218 123 181 120L152 107L138 93L105 84L142 90L158 105L183 114L215 117L193 93L180 55L197 92L231 126L279 154L310 161L340 175Z"/>
+  <g fill="none" stroke="#bda07f" stroke-linecap="round">
+    <path stroke-width="2" d="M340 177L275 156L226 128L183 116L154 106L140 92L78 78L37 84M236 134L219 111L211 80L182 47L148 32M161 108L114 103L79 117L59 118M307 169L274 137L265 103L245 81L240 54"/>
+    <path stroke-width="1.3" d="M122 87L90 64L76 41M93 80L58 66M115 103L102 125L84 137M275 138L285 100L306 83M284 107L282 86M212 81L214 53L230 30M181 46L166 23M229 131L203 147L154 156L122 175M166 154L146 145M199 148L185 175L166 191"/>
+  </g>
+  <use href="#bud" transform="translate(40 84) rotate(-100) scale(.78)"/>
+  <use href="#bud" transform="translate(59 66) rotate(-54) scale(.6)"/>
+  <use href="#bud" transform="translate(77 44) rotate(-33) scale(.86)"/>
+  <use href="#bud" transform="translate(60 118) rotate(-88) scale(.68)"/>
+  <use href="#bud" transform="translate(147 32) rotate(-64) scale(.75)"/>
+  <use href="#bud" transform="translate(167 24) rotate(-19) scale(.52)"/>
+  <use href="#bud" transform="translate(229 33) rotate(40) scale(.78)"/>
+  <use href="#bud" transform="translate(241 57) rotate(-3) scale(.6)"/>
+  <use href="#bud" transform="translate(305 84) rotate(43) scale(.9)"/>
+  <use href="#bud" transform="translate(282 90) rotate(-11) scale(.6)"/>
+  <use href="#bud" transform="translate(123 174) rotate(-120) scale(.84)"/>
+  <use href="#bud" transform="translate(169 189) rotate(-122) scale(.59)"/>
+  <use href="#bloom" transform="translate(89 80) rotate(14) scale(.72 .64)"/>
+  <use href="#bloom" transform="translate(93 128) rotate(-19) scale(.53 .42)"/>
+  <use href="#bloom" transform="translate(188 55) rotate(-32) scale(.78 .72)"/>
+  <use href="#bloom" transform="translate(153 106) rotate(-12) scale(1.14 1.06)"/>
+  <use href="#bloom" transform="translate(181 159) rotate(24) scale(.64 .55)"/>
+  <use href="#bloom" transform="translate(261 112) rotate(25) scale(.96 .86)"/>
+  <use href="#petal" transform="translate(46 166) rotate(59) scale(.3 .46)"/>
+  <use href="#petal" transform="translate(241 184) rotate(-27) scale(.28 .4)"/>
+</svg>

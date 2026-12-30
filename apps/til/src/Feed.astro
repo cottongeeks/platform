@@ -1,0 +1,26 @@
+---
+import '@cottongeeks/content/markdown.css'
+import '@cottongeeks/design/prose.css'
+import { render } from 'astro:content'
+import type { notes } from './notes'
+
+interface Props {
+  entries: typeof notes
+}
+
+const { entries } = Astro.props
+---
+
+{entries.map(async note => {
+  const { Content } = await render(note.entry)
+  return (
+    <article class="entry">
+      <time datetime={note.datetime}>
+        {note.date} <span>{note.time}</span>
+      </time>
+      <div class="prose">
+        <Content />
+      </div>
+    </article>
+  )
+})}

@@ -1,0 +1,12 @@
+---
+import Feed from '../Feed.astro'
+import Layout from '../Layout.astro'
+import { notes } from '../notes'
+---
+
+<Layout title="Things I learned">
+  <Feed entries={notes.slice(0, 6)} />
+  <a class="all" href="/archive">
+    Browse the archive →
+  </a>
+</Layout>

@@ -15,6 +15,20 @@ Run `npm run build` to write the site to `apps/website/dist/`, then `npm run pre
 
 Install dependencies with `npm install -w apps/website <package>` or `npm install -w infra <package>`. The workspaces share one root lockfile and manage their TypeScript versions separately.
 
+## Shared design
+
+Both sites use [@cottongeeks/design](packages/design/), a CSS-only workspace. Import `@cottongeeks/design` first, then override the [article palette](packages/design/index.css) in `:root` as [TIL](apps/til/src/styles.css) does. Use `.page` for the 80-character column, `.site-bar` for navigation, `.masthead` for the title and `.entry` for a date followed by content. On narrow screens the date moves above the content.
+
+For long-form text, import `@cottongeeks/design/prose.css` and wrap the body in `.prose`. Use `ch` for horizontal spacing and `lh` for vertical spacing. Use `rlh` to align smaller labels to the body text's line height. The Markdown renderer supplies embed icons and math styles separately.
+
+## Things I learned
+
+The [TIL site](apps/til/) reads `content/til/` from the repository root. Keep the content checkout in `content/`, which Git ignores here. Each file contains just the Markdown body. Use the local time as written, a unique minute per entry, and relative image links such as `![Diagram](./attachments/diagram.png)`.
+
+The homepage shows the six latest notes in full. `/archive` lists months. For example, `02-26-2025 13:57.md` appears in `/archive/2025-02`. Put a link in its own paragraph to show a source icon and, for X posts, YouTube videos or playlists, and GitHub repositories, a preview below it. Links in prose, quotes and lists stay inline.
+
+Run `npm run til` for development. `npm run build` also builds `apps/til/dist/`; serve it with `npm run preview -w apps/til`. Without the content checkout the index and archive are empty. Every entry in the directory is included in the build. The website deployment does not publish TIL.
+
 ## Write an article
 
 Add a Markdown file to [apps/website/src/content/articles](apps/website/src/content/articles/). Use a unique lowercase slug with hyphens between words.
@@ -31,7 +45,7 @@ description: A short summary for readers and the RSS feed.
 
 **Drafts are public by URL.** This example builds at `/articles/2026-01-15-my-first-article`. Set `draft: false` to include it in [the article list](https://www.cottongeeks.com/articles) and [RSS](https://www.cottongeeks.com/rss.xml). Changing the date or slug changes the URL.
 
-Put a YouTube or X URL in its own paragraph to embed it. See [the demo article](apps/website/src/content/articles/demo.md) for math and interactive components such as `<Counter initial={5} />`.
+Articles and TIL notes share the [Markdown renderer](packages/content/src/markdown.ts). Put a bare URL or a labeled link such as `[The talk](https://youtu.be/4RUiVAlJE2w)` in its own paragraph. Both sites keep the link above the X post, YouTube video or playlist, or GitHub repository card. Both support math and heading links. Only articles support interactive components such as `<Counter initial={5} />`. See [the demo article](apps/website/src/content/articles/demo.md).
 
 ### Article images
 

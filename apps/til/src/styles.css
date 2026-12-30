@@ -1,0 +1,105 @@
+@import '@cottongeeks/design';
+
+:root {
+  --paper: #292b31;
+  --surface: #212329;
+  --rule: #48484b;
+  --ink: #f6efe5;
+  --text: #d7cebf;
+  --muted: #b0aca9;
+  --accent: #dd5544;
+  --secondary: #bda07f;
+  --subheading: var(--ink);
+  --code: #e3c29e;
+  --link: var(--ink);
+  --source-color: var(--secondary);
+}
+
+.masthead {
+  background: url('/plum.svg') no-repeat right center / min(29%, 21ch) auto;
+  padding-right: 30%;
+}
+
+.masthead p {
+  text-wrap: balance;
+}
+
+.masthead h1 {
+  color: var(--ink);
+}
+
+.masthead h1::before,
+.months a::after {
+  color: var(--accent);
+}
+
+.masthead p,
+.entry > time,
+.months span,
+.all,
+.adjacent a {
+  color: var(--secondary);
+}
+
+time span {
+  display: block;
+  color: var(--muted);
+}
+
+.prose a {
+  text-decoration-color: var(--accent);
+}
+
+.months {
+  list-style: none;
+}
+
+.months li,
+.all,
+.adjacent {
+  border-top: 1px solid var(--rule);
+}
+
+.months a,
+.adjacent {
+  display: flex;
+  align-items: center;
+  gap: 1.5ch;
+  padding-block: 0.75lh;
+}
+
+.months a:not(:hover) {
+  text-decoration: none;
+}
+
+.months span,
+.older {
+  margin-left: auto;
+}
+
+.months span,
+.adjacent,
+.all {
+  font-size: 0.9rem;
+}
+
+.months a::after {
+  content: '→' / '';
+}
+
+.all,
+.empty,
+.adjacent {
+  padding-block: 1.5rlh;
+}
+
+.all {
+  display: block;
+}
+
+@media (max-width: 44rem) {
+  time span {
+    display: inline;
+    margin-left: 1ch;
+  }
+}

@@ -1,0 +1,27 @@
+---
+import type { GetStaticPaths, InferGetStaticPropsType } from 'astro'
+import Feed from '../../Feed.astro'
+import Layout from '../../Layout.astro'
+import { months } from '../../notes'
+
+export const getStaticPaths = (() =>
+  months.map((month, i) => ({
+    params: { month: month.id },
+    props: { month, newer: months[i - 1], older: months[i + 1] },
+  }))) satisfies GetStaticPaths
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>
+const { month, newer, older } = Astro.props
+---
+
+<Layout title={month.title} count={month.entries.length}>
+  <Feed entries={month.entries} />
+  <nav class="adjacent" aria-label="Adjacent months">
+    {newer && <a href={newer.path}>← {newer.title}</a>}
+    {older && (
+      <a class="older" href={older.path}>
+        {older.title} →
+      </a>
+    )}
+  </nav>
+</Layout>

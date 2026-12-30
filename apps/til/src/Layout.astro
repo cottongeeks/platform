@@ -1,0 +1,58 @@
+---
+import './styles.css'
+import { notes } from './notes'
+
+interface Props {
+  title: string
+  count?: number
+}
+
+const { title, count } = Astro.props
+// Astro includes the output filename in the URL of a static file build.
+const path = Astro.url.pathname.replace(/(?:index)?\.html$/, '')
+const latest = path === '/'
+const first = notes.at(-1)
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#292B31" />
+    <link rel="canonical" href={new URL(path, Astro.site)} />
+    <link rel="icon" href="/flower.svg" />
+    <title>{title} · cottongeeks</title>
+  </head>
+  <body class="page">
+    <header class="site-bar">
+      <a href="/">
+        <img src="/flower.svg" width="28" height="28" alt="" />
+        cottongeeks
+      </a>
+      <nav aria-label="Main">
+        <a href="/" aria-current={latest ? 'page' : undefined}>
+          Latest
+        </a>
+        <a href="/archive" aria-current={latest ? undefined : count ? 'location' : 'page'}>
+          Archive
+        </a>
+      </nav>
+    </header>
+    <main>
+      <header class="masthead">
+        <h1>{title}</h1>
+        {first && (
+          <p>
+            {count ?? notes.length} {(count ?? notes.length) === 1 ? 'entry' : 'entries'}
+            {count === undefined && ` since ${first.month}`}
+          </p>
+        )}
+      </header>
+      {first ? <slot /> : <p class="empty">No entries yet.</p>}
+    </main>
+    <footer class="site-footer">
+      <a href="https://www.cottongeeks.com">cottongeeks.com ↗</a>
+    </footer>
+  </body>
+</html>

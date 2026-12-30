@@ -4,6 +4,9 @@ cdk.out/
 # generated types
 .astro/
 
+# Separate content checkout
+/content/
+
 # dependencies
 node_modules/
 
