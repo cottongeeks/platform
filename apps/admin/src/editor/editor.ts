@@ -129,19 +129,14 @@ save.onclick = () => {
         status.textContent = 'Local preview only. Nothing published.'
         status.title = result.preview
         label.textContent = 'Save'
-      } else if ('pull' in result) {
+      } else if ('commit' in result) {
         view.setState(blank())
         save.className = 'saved'
         label.textContent = 'Saved'
         const link = document.createElement('a')
-        link.href = `https://github.com/cottongeeks/platform/pull/${result.pull}`
-        link.textContent = `PR #${result.pull}`
-        status.append(
-          link,
-          result.autoMerge
-            ? ' will merge after checks pass.'
-            : ' needs manual merge. Check GitHub.',
-        )
+        link.href = `https://github.com/cottongeeks/platform/commit/${result.commit}`
+        link.textContent = `Commit ${result.commit.slice(0, 7)}`
+        status.append(link, ' will publish after checks pass.')
       }
     })
     .catch((error: unknown) => {

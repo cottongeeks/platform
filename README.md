@@ -19,4 +19,4 @@ Astro builds each public site into static pages. CloudFront serves each site fro
 
 Sign in at [admin](https://admin.cottongeeks.com/) and follow **New TIL**. Paste a URL over selected text to link it. Paste on an empty line to quote text or preview a supported embed. Shift-paste skips the smart rules. Use the paperclip beside **Save**, drop images or paste them. Move the cursor onto an image to edit its alt text. Reloading discards the draft and its attachments.
 
-**Save** submits a pull request with the UTC timestamp and images. The bot requests auto-merge after CI passes, then the usual `main` workflow deploys the TIL. If another note took that UTC minute, submit again next minute. Check GitHub before retrying an interrupted request.
+**Save** commits the UTC-stamped note and images directly to `main` and links to the commit. CI builds and deploys the site after checks pass. If another note took that UTC minute, submit again next minute. Check GitHub before retrying an interrupted request.

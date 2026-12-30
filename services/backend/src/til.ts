@@ -69,12 +69,12 @@ export async function prepareTil(
   for (const { from, to, id } of refs.reverse()) {
     markdown = markdown.slice(0, from) + paths.get(id) + markdown.slice(to)
   }
-  // Match the repository's Markdown overrides so fmt:check accepts the PR.
+  // Match the repository's Markdown overrides before committing to main.
   const { code, errors } = await format(path, markdown, {
     embeddedLanguageFormatting: 'off',
     printWidth: 100,
   })
   if (errors.length || !code.trim()) throw new InvalidNote('Check the Markdown and try again.')
   files.set(path, Buffer.from(code))
-  return { files, minute, message: `Add TIL for ${stamp} UTC` }
+  return { files, message: `Add TIL for ${stamp} UTC` }
 }

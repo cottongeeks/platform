@@ -24,7 +24,7 @@ export type BackendRequest = typeof BackendRequest.Type
 export const BackendResponse = Schema.Union([
   Schema.Struct({ upload: Schema.NonEmptyString }),
   Schema.Struct({ title: Schema.String }),
-  Schema.Struct({ pull: Schema.Int, autoMerge: Schema.Boolean }),
+  Schema.Struct({ commit: Schema.NonEmptyString }),
   Schema.Struct({ preview: Schema.String }),
   Schema.Struct({ error: Schema.String }),
 ])

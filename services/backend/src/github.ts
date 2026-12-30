@@ -6,7 +6,7 @@ const repo = { owner: 'cottongeeks', repo: 'platform' }
 const author = { name: 'cottongeeks-admin-bot', email: 'noreply@cottongeeks.com' }
 
 export async function publish(github: Octokit, note: Awaited<ReturnType<typeof prepareTil>>) {
-  const { git, pulls } = github.rest
+  const { git } = github.rest
   const { data: base } = await github.rest.repos.getCommit({ ...repo, ref: 'main' })
   const { data: current } = await git.getTree({
     ...repo,
@@ -20,8 +20,7 @@ export async function publish(github: Octokit, note: Awaited<ReturnType<typeof p
     )
   }
 
-  // Build the whole snapshot before exposing a branch. Never update a ref:
-  // concurrent submissions for one UTC minute cannot overwrite each other.
+  // The note and every referenced image become visible in one commit.
   const tree = []
   for (const [path, file] of note.files) {
     const { data: blob } = await git.createBlob({
@@ -43,22 +42,7 @@ export async function publish(github: Octokit, note: Awaited<ReturnType<typeof p
     parents: [base.sha],
     author,
   })
-  const head = `til/${note.minute}`
-  await git.createRef({ ...repo, ref: `refs/heads/${head}`, sha: commit.sha })
-  const { data: pr } = await pulls.create({ ...repo, base: 'main', head, title: note.message })
-  // Respect require-ci. The App's rebase preserves the author and triggers main CI.
-  try {
-    await github.graphql(
-      `mutation($id: ID!, $sha: GitObjectID!) {
-      enablePullRequestAutoMerge(input: {pullRequestId: $id, expectedHeadOid: $sha, mergeMethod: REBASE}) {
-        pullRequest { number }
-      }
-    }`,
-      { id: pr.node_id, sha: commit.sha },
-    )
-    return { pull: pr.number, autoMerge: true }
-  } catch {
-    // The PR exists. Give the admin its link instead of prompting a duplicate submission.
-    return { pull: pr.number, autoMerge: false }
-  }
+  // If main advanced since the path check, GitHub rejects this fast-forward.
+  await git.updateRef({ ...repo, ref: 'heads/main', sha: commit.sha, force: false })
+  return { commit: commit.sha }
 }
