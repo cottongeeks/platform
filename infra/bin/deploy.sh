@@ -4,29 +4,42 @@ set -euo pipefail
 export AWS_REGION=us-east-1
 export AWS_DEFAULT_REGION=$AWS_REGION
 
-# Compare the actual deployment inputs, including transitive dependency changes.
-digest=$(shasum -a 256 cdk.out/Cottongeeks{AdminCode,Production}.template.json \
-  ../apps/admin/dist/admin.zip | shasum -a 256 | cut -d' ' -f1)
-if [[ ${1:-} == --check || ${GITHUB_ACTIONS:-} == true ]]; then
-  # Recheck under the workflow lock in case a retry reused an earlier comparison.
-  deployed=$(aws cloudformation describe-stacks --stack-name CottongeeksProduction \
-    --query 'Stacks[0].Outputs[?OutputKey==`DeploymentDigest`].OutputValue | [0]' --output text)
-  if [[ "$deployed" == "$digest" ]]; then
-    echo 'changed=false'
-    exit 0
-  fi
-  if [[ ${1:-} == --check ]]; then
-    echo 'changed=true'
-    exit 0
-  fi
-fi
-
 deploy() {
   local name=$1
   shift
   aws cloudformation deploy --stack-name "$name" --template-file "cdk.out/$name.template.json" \
     --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset "$@"
 }
+
+# Bootstrap only the new site. CI subsequently compares each stack independently.
+til_digest=$(shasum -a 256 cdk.out/CottongeeksTil.template.json | cut -d' ' -f1)
+if [[ ${1:-} == --til ]]; then
+  exec cdk deploy --app cdk.out CottongeeksTil --exclusively --parameters "DeploymentHash=$til_digest"
+fi
+
+digest=$(shasum -a 256 cdk.out/Cottongeeks{AdminCode,Production}.template.json \
+  ../apps/admin/dist/admin.zip | shasum -a 256 | cut -d' ' -f1)
+if [[ ${1:-} == --check || ${GITHUB_ACTIONS:-} == true ]]; then
+  # Recheck under the workflow lock in case a retry reused an earlier comparison.
+  deployed=$(aws cloudformation describe-stacks --stack-name CottongeeksProduction \
+    --query 'Stacks[0].Outputs[?OutputKey==`DeploymentDigest`].OutputValue | [0]' --output text)
+  til=$(aws cloudformation describe-stacks --stack-name CottongeeksTil \
+    --query 'Stacks[0].Outputs' --output json | jq -e 'map({key: .OutputKey, value: .OutputValue}) | from_entries')
+  til_deployed=$(jq -er .DeploymentDigest <<< "$til")
+  if [[ ${1:-} == --check ]]; then
+    jq -r '"til_bucket=\(.ProductionBucket)\ntil_role=\(.PublisherArn)"' <<< "$til"
+    if [[ "$deployed" == "$digest" && "$til_deployed" == "$til_digest" ]]; then
+      echo 'changed=false'
+    else
+      echo 'changed=true'
+    fi
+    exit 0
+  fi
+  if [[ "$til_deployed" != "$til_digest" ]]; then
+    deploy CottongeeksTil --parameter-overrides "DeploymentHash=$til_digest"
+  fi
+  if [[ "$deployed" == "$digest" ]]; then exit 0; fi
+fi
 
 # The Web Function must be able to fetch the exact ZIP before creating a revision.
 deploy CottongeeksAdminCode

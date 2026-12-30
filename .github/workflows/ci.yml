@@ -53,6 +53,7 @@ jobs:
             infra/bin/deploy.sh
             infra/cdk.out/CottongeeksAdminCode.template.json
             infra/cdk.out/CottongeeksProduction.template.json
+            infra/cdk.out/CottongeeksTil.template.json
             apps/admin/dist/admin.zip
           if-no-files-found: error
           retention-days: 1
@@ -62,6 +63,14 @@ jobs:
         with:
           name: website
           path: apps/website/dist/
+          if-no-files-found: error
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: til
+          path: apps/til/dist/
           if-no-files-found: error
           retention-days: 1
 
@@ -91,6 +100,35 @@ jobs:
       - name: Publish pages and remove obsolete pages
         run: aws s3 sync dist/ "s3://$BUCKET/" --exclude '_astro/*' --delete
 
+  deploy-til:
+    needs: [checks, compare-infra]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: til
+          path: apps/til/dist
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ needs.compare-infra.outputs.til_role }}
+          aws-region: us-east-1
+
+      - name: Publish only changed TIL builds from current main
+        env:
+          BUCKET: ${{ needs.compare-infra.outputs.til_bucket }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish-til.sh
+
   compare-infra:
     needs: checks
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -100,6 +138,8 @@ jobs:
     outputs:
       changed: ${{ steps.compare.outputs.changed }}
       role: ${{ steps.infra.outputs.role }}
+      til_bucket: ${{ steps.compare.outputs.til_bucket }}
+      til_role: ${{ steps.compare.outputs.til_role }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -116,7 +156,7 @@ jobs:
           role-to-assume: ${{ steps.infra.outputs.role }}
           aws-region: us-east-1
           inline-session-policy: >-
-            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"cloudformation:DescribeStacks","Resource":"arn:aws:cloudformation:us-east-1:*:stack/CottongeeksProduction/*"}]}
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"cloudformation:DescribeStacks","Resource":["arn:aws:cloudformation:us-east-1:*:stack/CottongeeksProduction/*","arn:aws:cloudformation:us-east-1:*:stack/CottongeeksTil/*"]}]}
 
       - name: Compare with the deployed templates and admin package
         id: compare

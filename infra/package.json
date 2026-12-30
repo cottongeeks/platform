@@ -6,6 +6,7 @@
     "typecheck": "tsc --noEmit",
     "synth": "npm run build -w @cottongeeks/admin && cdk synth --quiet",
     "test": "node --test test/*.test.ts",
+    "deploy:til": "npm run typecheck && cdk synth CottongeeksTil --quiet && bash bin/deploy.sh --til",
     "deploy:production": "npm run typecheck && npm run synth && bash bin/deploy.sh"
   },
   "dependencies": {
