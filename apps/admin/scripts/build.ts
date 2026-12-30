@@ -30,8 +30,9 @@ if (dev) process.exit(0)
 
 // Include the Markdown snapshot, never local settings or credentials.
 const articles = '../website/src/content/articles'
-for (const name of await readdir(articles)) {
+for (const name of (await readdir(articles)).sort()) {
   if (name.endsWith('.md')) files[`articles/${name}`] = await readFile(`${articles}/${name}`)
 }
 await mkdir('dist', { recursive: true })
-await writeFile('dist/admin.zip', zipSync(files))
+// Stable entry order and local ZIP timestamps let CI compare builds byte for byte.
+await writeFile('dist/admin.zip', zipSync(files, { mtime: new Date(2000, 0, 1) }))

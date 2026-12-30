@@ -1,0 +1,44 @@
+name: Deploy infrastructure
+
+on:
+  workflow_call:
+    inputs:
+      role:
+        required: true
+        type: string
+
+# Never interrupt a stack update or let two releases update production together.
+concurrency:
+  group: cottongeeks-production-infrastructure
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Check after acquiring the lock, including when retrying just this job.
+      - name: Identify the current main commit
+        id: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '"sha=\(.object.sha)"' >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v8
+        if: steps.main.outputs.sha == github.sha
+        with:
+          name: infrastructure
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        if: steps.main.outputs.sha == github.sha
+        with:
+          role-to-assume: ${{ inputs.role }}
+          aws-region: us-east-1
+
+      - name: Deploy production stacks
+        if: steps.main.outputs.sha == github.sha
+        working-directory: infra
+        run: bash bin/deploy.sh

@@ -156,5 +156,9 @@ export class Website extends Stack {
     new CfnOutput(this, 'ProductionBucket', { value: bucket.bucketName })
     new CfnOutput(this, 'PublisherArn', { value: publisher.roleArn })
     new CfnOutput(this, 'DistributionId', { value: distribution.distributionId })
+    // CloudFormation rolls this back with the stack if a deployment fails.
+    new CfnOutput(this, 'DeploymentDigest', {
+      value: new CfnParameter(this, 'DeploymentHash', { type: 'String' }).valueAsString,
+    })
   }
 }

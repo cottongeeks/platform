@@ -74,13 +74,15 @@ On `main`, a successful run uploads hashed assets first and keeps older ones for
 
 ## Infrastructure
 
-CI generates the CloudFormation templates but **does not deploy infrastructure**. Changes to the [viewer request function](infra/functions/viewer-request.js) also require a stack deployment. It redirects the apex domain to `www`, removes trailing slashes except at the root, and maps extensionless static paths to `.html` files. Redirects drop query strings.
+On `main`, CI compares both synthesized CloudFormation templates and the admin ZIP against the last successful deployment. After checks and static publishing succeed, CI calls [Deploy infrastructure](.github/workflows/infrastructure.yml) only if those outputs changed. The workflow serializes production updates and skips superseded commits. To retry, run **CI** manually on `main`.
 
-Run `npm run synth` to package `apps/admin/dist/admin.zip` and review the templates in `infra/cdk.out/`. To deploy, sign the AWS CLI into the hosting account, verify it with `aws sts get-caller-identity`, then run `npm run deploy:production -w infra`. Both stacks run in `us-east-1` and need no CDK bootstrap.
+CI assumes `CottongeeksInfrastructure` in the account identified by `PRODUCTION_ROLE_ARN`. The static publisher stays limited to the site bucket. The [deployment role](infra/github-deployer.yml) trusts GitHub OIDC only for this repository's `main` branch. Its separate `CottongeeksGitHubDeployer` stack must be provisioned by an operator in `us-east-1` with `CAPABILITY_NAMED_IAM` and the production stack's `DistributionId` output as the `DistributionId` parameter. CI cannot update its own permissions. The first run without a `DeploymentDigest` stack output deploys the full build.
+
+Run `npm run synth` to package `apps/admin/dist/admin.zip` and review the templates in `infra/cdk.out/`. For a manual AWS deployment, sign the AWS CLI into the hosting account, verify it with `aws sts get-caller-identity`, then run `npm run deploy:production -w infra` while CI is idle. Both stacks run in `us-east-1` and need no CDK bootstrap.
 
 The command deploys `CottongeeksAdminCode` first, uploads the ZIP to its private versioned bucket and pins the Lambda Web Function in `CottongeeksProduction` to that version. The production stack generates a signing key in Secrets Manager. CloudFront signs requests to the IAM-protected endpoint for `/admin`, `/admin/*` and `/api/admin/*`, forwards the session cookie and disables caching.
 
-**Publishing the static site does not refresh the admin list.** The admin reads the Markdown snapshot in the ZIP. Run the production infrastructure deploy to pick up new content or admin code.
+The ZIP includes the Markdown snapshot, so article edits refresh the admin list. Website-only changes such as CSS or images skip infrastructure deployment. The [viewer request function](infra/functions/viewer-request.js) is part of the production template. It redirects the apex domain to `www`, removes trailing slashes except at the root, and maps extensionless static paths to `.html` files. Redirects drop query strings.
 
 The [stack](infra/lib/website.ts) uses the existing Route 53 zone and GitHub OIDC provider. It manages the apex and `www` records, certificate, distribution, bucket and publishing role. The role trusts only this repository's `main` branch and can list the bucket and write or delete its objects. If the stack is recreated, refresh these GitHub Actions variables:
 

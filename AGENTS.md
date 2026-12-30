@@ -39,5 +39,5 @@ The static site and its content belong in `apps/website/`. Paths in this section
 
 - Keep Astro's `build.format: 'file'` in sync with `infra/functions/viewer-request.js`. Preserve the apex redirect, slash handling and extensionless paths. Test routing in `infra/test/website.test.ts`.
 - Upload `_astro/` first and exclude it from the page sync's `--delete`. Cached HTML can still reference older hashed files.
-- A push to `main` publishes the static website. Deploy infrastructure separately for CDK changes, CloudFront routing, the admin and its Markdown snapshot. See [infrastructure](README.md#infrastructure).
+- A push to `main` publishes the static website. Keep the admin ZIP reproducible: CI compares it and both templates with the deployed digest before calling the serialized [infrastructure workflow](README.md#infrastructure).
 - Use the AWS CLI for resource and log checks. Verify the account with `aws sts get-caller-identity` first. If signed out, stop and ask the user to sign in separately. Prefer `aws logs start-query` for log searches, especially UUIDs.

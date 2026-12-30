@@ -1,0 +1,148 @@
+Description: GitHub OIDC access for Cottongeeks infrastructure releases
+Parameters:
+  DistributionId:
+    Type: String
+Resources:
+  Deployer:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: CottongeeksInfrastructure
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: repo:cottongeeks@199888681/platform@1518189453:ref:refs/heads/main
+      Policies:
+        - PolicyName: DeployCottongeeks
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              # The workflow cannot change the stack that grants its own permissions.
+              - Effect: Allow
+                Action:
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                Resource:
+                  - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/CottongeeksAdminCode/*
+                  - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/CottongeeksProduction/*
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:GetObjectVersion]
+                Resource: arn:aws:s3:::cottongeeksadmincode-packages*/admin.zip
+                Condition:
+                  StringEquals:
+                    aws:ResourceAccount: !Ref AWS::AccountId
+              - Effect: Allow
+                Action:
+                  - s3:CreateBucket
+                  - s3:GetBucket*
+                  - s3:ListBucket
+                  - s3:ListTagsForResource
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:PutBucketVersioning
+                  - s3:PutBucketTagging
+                  - s3:PutBucketPolicy
+                  - s3:DeleteBucketPolicy
+                  - s3:TagResource
+                  - s3:UntagResource
+                Resource: arn:aws:s3:::cottongeeksadmincode-packages*
+              - Effect: Allow
+                Action:
+                  - cloudfront:GetDistribution
+                  - cloudfront:GetDistributionConfig
+                  - cloudfront:UpdateDistribution
+                  - cloudfront:ListTagsForResource
+                  - cloudfront:GetFunction
+                  - cloudfront:DescribeFunction
+                  - cloudfront:UpdateFunction
+                  - cloudfront:PublishFunction
+                Resource:
+                  - !Sub arn:aws:cloudfront::${AWS::AccountId}:distribution/${DistributionId}
+                  - !Sub arn:aws:cloudfront::${AWS::AccountId}:function/us-east-1CottongeeksProductionRoutes*
+              - Effect: Allow
+                Action:
+                  - cloudfront:CreateOriginAccessControl
+                  - cloudfront:GetOriginAccessControl
+                  - cloudfront:UpdateOriginAccessControl
+                  - cloudfront:DeleteOriginAccessControl
+                  - cloudfront:CreateOriginRequestPolicy
+                  - cloudfront:GetOriginRequestPolicy
+                  - cloudfront:UpdateOriginRequestPolicy
+                  - cloudfront:DeleteOriginRequestPolicy
+                  - secretsmanager:GetRandomPassword
+                  - logs:DescribeLogGroups
+                  - lambda:AssociateRuntimeAlias
+                Resource: '*'
+                Condition:
+                  Bool:
+                    aws:ViaAWSService: 'true'
+              - Effect: Allow
+                Action:
+                  - lambda:CreateWebFunction*
+                  - lambda:GetWebFunction*
+                  - lambda:DeleteWebFunction*
+                  - lambda:UpdateWebFunctionEndpoint
+                  - lambda:ListWebFunctionRevisions
+                  - lambda:ListWebFunctionEndpoints
+                  - lambda:ListTags
+                  - lambda:TagResource
+                  - lambda:UntagResource
+                  - lambda:GetResourcePolicy
+                  - lambda:PutResourcePolicy
+                  - lambda:DeleteResourcePolicy
+                  - lambda:GetPolicy
+                  - lambda:AddPermission
+                  - lambda:RemovePermission
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:web-function/CottongeeksProductionAdmin*
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:PutRetentionPolicy
+                  - logs:ListTagsForResource
+                  - logs:TagResource
+                  - logs:UntagResource
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:CottongeeksProduction-AdminLogGroup*
+              - Effect: Allow
+                Action:
+                  - secretsmanager:CreateSecret
+                  - secretsmanager:DescribeSecret
+                  - secretsmanager:GetSecretValue
+                  - secretsmanager:UpdateSecret
+                  - secretsmanager:DeleteSecret
+                  - secretsmanager:TagResource
+                  - secretsmanager:UntagResource
+                Resource: !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:CottongeeksProduction-AdminSessionSecret-*
+                Condition:
+                  Bool:
+                    aws:ViaAWSService: 'true'
+              - Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:GetRole
+                  - iam:DeleteRole
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:TagRole
+                  - iam:UntagRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksProduction-AdminServiceRole*
+              - Effect: Allow
+                Action: [iam:AttachRolePolicy, iam:DetachRolePolicy]
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksProduction-AdminServiceRole*
+                Condition:
+                  ArnEquals:
+                    iam:PolicyARN: arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksProduction-AdminServiceRole*
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: lambda.amazonaws.com

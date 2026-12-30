@@ -44,6 +44,19 @@ jobs:
       - name: Synthesize CloudFormation
         run: npm run synth
 
+      - name: Save the tested infrastructure and admin build
+        uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: infrastructure
+          path: |
+            infra/bin/deploy.sh
+            infra/cdk.out/CottongeeksAdminCode.template.json
+            infra/cdk.out/CottongeeksProduction.template.json
+            apps/admin/dist/admin.zip
+          if-no-files-found: error
+          retention-days: 1
+
       - uses: actions/upload-artifact@v7
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
@@ -77,3 +90,45 @@ jobs:
 
       - name: Publish pages and remove obsolete pages
         run: aws s3 sync dist/ "s3://$BUCKET/" --exclude '_astro/*' --delete
+
+  compare-infra:
+    needs: checks
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+      role: ${{ steps.infra.outputs.role }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: infrastructure
+
+      - name: Select the infrastructure role in the publisher's account
+        id: infra
+        env:
+          PUBLISHER: ${{ vars.PRODUCTION_ROLE_ARN }}
+        run: echo "role=${PUBLISHER%:role/*}:role/CottongeeksInfrastructure" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ steps.infra.outputs.role }}
+          aws-region: us-east-1
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"cloudformation:DescribeStacks","Resource":"arn:aws:cloudformation:us-east-1:*:stack/CottongeeksProduction/*"}]}
+
+      - name: Compare with the deployed templates and admin package
+        id: compare
+        working-directory: infra
+        run: bash bin/deploy.sh --check >> "$GITHUB_OUTPUT"
+
+  infrastructure:
+    needs: [compare-infra, deploy]
+    if: needs.compare-infra.outputs.changed == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infrastructure.yml
+    with:
+      role: ${{ needs.compare-infra.outputs.role }}
