@@ -1,0 +1,73 @@
+@import '@cottongeeks/design';
+
+:root {
+  --paper: #282a36;
+  --ink: #d7dae8;
+  --link: #ffeecb;
+  --accent: var(--link);
+  scrollbar-gutter: auto;
+}
+
+body {
+  min-height: 100svh;
+  display: grid;
+  align-items: center;
+}
+
+main {
+  max-width: 54ch;
+  padding-block: 2lh;
+  text-wrap: pretty;
+}
+
+img {
+  display: block;
+  width: 20ch;
+  /* Reserve the wordmark's viewBox before the SVG loads. */
+  aspect-ratio: 673.0341 / 123.5958;
+  margin-bottom: 1.5lh;
+}
+
+p + p {
+  margin-top: 1lh;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5lh 2ch;
+  border-top: 1px solid #424559;
+  margin-top: 1.5lh;
+  padding-top: 1lh;
+}
+
+#grid {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: grid;
+  gap: 1px;
+  /* Quiet the animation behind the copy. */
+  mask-image: radial-gradient(ellipse at center, transparent, black 75%);
+}
+
+.cell {
+  background: #2d2f3d;
+  transition:
+    transform 0.2s ease-out,
+    background-color 0.2s ease-out;
+}
+
+.cell.alive {
+  background: #383a4d;
+  transform: scale(0.95);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1);
+    background: #424559;
+  }
+}
