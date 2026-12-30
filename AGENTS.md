@@ -4,7 +4,7 @@
 
 - Run npm commands from the monorepo root with Node 24. Keep the single root lockfile and each workspace's own TypeScript version.
 - `apps/website/` owns the Astro site and all content. Website paths below are relative to that workspace.
-- `infra/` owns the AWS CDK stack for beta only. Production DNS and hosting still belong to the original site.
+- `infra/` owns separate AWS CDK stacks for beta and production. Both use `infra/functions/viewer-request.js` for CloudFront routing.
 
 ## Development Commands
 
@@ -16,7 +16,7 @@ npm run admin          # Run the admin server (HOST/PORT, default localhost:4322
 npm run lint           # astro sync + oxlint (type-aware, via tsgolint)
 npm run typecheck      # Website (including Markdown) and infra
 npm test               # Vitest and CDK assertions
-npm run synth          # Generate the beta CloudFormation template without deploying
+npm run synth          # Generate both CloudFormation templates without deploying
 npm run fmt            # oxfmt
 npm run fmt:check
 ```
@@ -93,7 +93,7 @@ To add a component, write one module in `src/components/` that exports an Effect
 
 ### Deployment
 
-- `ci.yml` publishes `apps/website/dist/` to beta after checks on `main`. Infrastructure changes require a separate deployment; see [README](README.md#infrastructure).
+- `ci.yml` publishes separate beta and production builds after checks on `main`. Infrastructure changes require a separate deployment; see [README](README.md#infrastructure).
 - The admin is not deployed. Its code and tests stay in `src/admin/`, and it runs locally with `npm run admin`. The plan is a Lambda Web Function that CloudFront sends `/admin*` to, with cookies forwarded and no caching; further Effect apps would get their own path prefix, such as `/apps/<name>/`.
 
 ## Development Notes
