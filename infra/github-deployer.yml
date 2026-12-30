@@ -11,6 +11,16 @@ Parameters:
   TilBucket:
     Type: String
 Resources:
+  AdminSessionRead:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: CottongeeksAdminSessionRead
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cottongeeks/admin/session-secret
   Deployer:
     Type: AWS::IAM::Role
     Properties:
@@ -103,7 +113,6 @@ Resources:
                   - cloudfront:GetOriginRequestPolicy
                   - cloudfront:UpdateOriginRequestPolicy
                   - cloudfront:DeleteOriginRequestPolicy
-                  - secretsmanager:GetRandomPassword
                   - logs:DescribeLogGroups
                   - lambda:AssociateRuntimeAlias
                 Resource: '*'
@@ -138,19 +147,6 @@ Resources:
                 Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:CottongeeksAdmin-AdminLogGroup*
               - Effect: Allow
                 Action:
-                  - secretsmanager:CreateSecret
-                  - secretsmanager:DescribeSecret
-                  - secretsmanager:GetSecretValue
-                  - secretsmanager:UpdateSecret
-                  - secretsmanager:DeleteSecret
-                  - secretsmanager:TagResource
-                  - secretsmanager:UntagResource
-                Resource: !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:CottongeeksAdmin-AdminSessionSecret-*
-                Condition:
-                  Bool:
-                    aws:ViaAWSService: 'true'
-              - Effect: Allow
-                Action:
                   - iam:CreateRole
                   - iam:GetRole
                   - iam:DeleteRole
@@ -164,7 +160,9 @@ Resources:
                 Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksAdmin-AdminServiceRole*
                 Condition:
                   ArnEquals:
-                    iam:PolicyARN: arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+                    iam:PolicyARN:
+                      - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+                      - !Ref AdminSessionRead
               - Effect: Allow
                 Action: iam:PassRole
                 Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/CottongeeksAdmin-AdminServiceRole*

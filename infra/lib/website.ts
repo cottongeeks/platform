@@ -15,7 +15,6 @@ import * as lambda from 'aws-cdk-lib/aws-lambda'
 import * as dns from 'aws-cdk-lib/aws-route53'
 import { CloudFrontTarget } from 'aws-cdk-lib/aws-route53-targets'
 import * as s3 from 'aws-cdk-lib/aws-s3'
-import { CfnSecret } from 'aws-cdk-lib/aws-secretsmanager'
 import type { Construct } from 'constructs'
 
 // Only the admin stack needs the versioned Lambda package bucket.
@@ -108,11 +107,6 @@ export class Website extends Stack {
     host: string,
     adminBucket: s3.IBucket,
   ) {
-    const secret = new CfnSecret(this, 'AdminSessionSecret', {
-      // Match the deployment role's stack-specific Secrets Manager permission.
-      name: `${this.stackName}-AdminSessionSecret`,
-      generateSecretString: { passwordLength: 64, excludePunctuation: true },
-    })
     const admin = new lambda.WebFunction(this, 'Admin', {
       code: lambda.WebFunctionCode.fromBucket(
         adminBucket,
@@ -125,9 +119,14 @@ export class Website extends Stack {
       environment: {
         NODE_ENV: 'production',
         ADMIN_ORIGIN: `https://${host}`,
-        ADMIN_SESSION_SECRET: `{{resolve:secretsmanager:${secret.ref}}}`,
+        ADMIN_SESSION_SECRET_PARAMETER: '/cottongeeks/admin/session-secret',
       },
     })
+    // Only the operator stack can change the permissions CI attaches to this role.
+    if (!iam.Role.isRole(admin.role)) throw new Error('Expected a CDK-managed admin role')
+    admin.role.addManagedPolicy(
+      iam.ManagedPolicy.fromManagedPolicyName(this, 'SessionRead', 'CottongeeksAdminSessionRead'),
+    )
     // Web Functions require always-amz-auth, unlike ordinary Lambda Function URLs.
     const control = new cf.FunctionUrlOriginAccessControl(this, 'AdminAccess', {
       signing: cf.Signing.SIGV4_ALWAYS_AMZ_AUTH,

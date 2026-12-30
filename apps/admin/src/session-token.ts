@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { Config, Effect, Option, Redacted, Schema } from 'effect'
+import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm'
+import { Config, Effect, Exit, Option, Redacted, Schema } from 'effect'
 import { createRemoteJWKSet, jwtVerify, SignJWT, type JWTPayload } from 'jose'
 import { clientId, type Session } from './contract.ts'
 
@@ -33,13 +34,37 @@ export const verifyGoogle = (credential: string) =>
 const day = 86400
 export const sessionLifetime = 30 * day
 const developmentKey = import.meta.env.DEV ? randomBytes(32) : undefined
-export const sessionKey = Effect.gen(function* () {
-  const secret = Redacted.value(
-    yield* Config.Redacted('ADMIN_SESSION_SECRET').pipe(Config.withDefault(Redacted.make(''))),
-  ).trim()
-  if (!secret) return developmentKey
-  return secret.length >= 32 ? new TextEncoder().encode(secret) : undefined
+const encodeKey = (secret: string) =>
+  secret.length >= 32 ? new TextEncoder().encode(secret) : undefined
+
+// Share successful reads across requests in this process. Retry failures on the next request.
+const ssm = new SSMClient({})
+const readKey = Effect.gen(function* () {
+  const name = yield* Config.String('ADMIN_SESSION_SECRET_PARAMETER')
+  const result = yield* Effect.tryPromise(signal =>
+    ssm.send(new GetParameterCommand({ Name: name, WithDecryption: true }), {
+      abortSignal: signal,
+    }),
+  )
+  const key = encodeKey(result.Parameter?.Value?.trim() ?? '')
+  if (!key || result.Parameter?.Type !== 'SecureString')
+    return yield* Effect.fail('Invalid session key')
+  return key
 })
+export const sessionKey = import.meta.env.DEV
+  ? Effect.gen(function* () {
+      const secret = Redacted.value(
+        yield* Config.Redacted('ADMIN_SESSION_SECRET').pipe(Config.withDefault(Redacted.make(''))),
+      ).trim()
+      return secret ? encodeKey(secret) : developmentKey
+    })
+  : Effect.runSync(
+      Effect.cachedWithTTL(readKey, exit => (Exit.isSuccess(exit) ? '60 seconds' : 0)),
+    ).pipe(
+      Effect.catch(() =>
+        Effect.logError('Admin session key unavailable').pipe(Effect.as(undefined)),
+      ),
+    )
 
 export const signSessionToken = (key: Uint8Array, { email, name, picture }: Session) =>
   new SignJWT({ name, picture })

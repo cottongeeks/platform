@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/client-ssm": "^3.1200.0",
     "@cottongeeks/content": "*",
     "@effect/platform-node": "^4.2.3",
     "effect": "^4.2.3",

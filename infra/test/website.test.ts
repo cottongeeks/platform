@@ -52,6 +52,7 @@ await test('TIL serves its own bucket without the apex or admin origin', () => {
 
 await test('admin sends every path to its private, uncached Web Function', () => {
   admin.resourceCountIs('AWS::S3::Bucket', 0)
+  admin.resourceCountIs('AWS::SecretsManager::Secret', 0)
   admin.hasResourceProperties('AWS::Route53::RecordSet', {
     Name: 'admin.cottongeeks.com.',
     Type: 'A',
@@ -67,6 +68,8 @@ await test('admin sends every path to its private, uncached Web Function', () =>
     ServiceConfig: {
       EnvironmentVariables: {
         ADMIN_ORIGIN: 'https://admin.cottongeeks.com',
+        ADMIN_SESSION_SECRET: Match.absent(),
+        ADMIN_SESSION_SECRET_PARAMETER: '/cottongeeks/admin/session-secret',
       },
     },
   })
