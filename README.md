@@ -1,62 +1,22 @@
-Code for https://www.cottongeeks.com
+# Cottongeeks platform
 
-## Dependency upgrades
+This repository publishes [beta.cottongeeks.com](https://beta.cottongeeks.com). The [original repository](https://github.com/cottongeeks/cottongeeks.com) still publishes production and owns the cutover separately.
 
-Every upgrade arrives as a PR, and the CI workflow (format check, lint,
-typecheck, test, build) runs on it. Low-risk PRs merge on their own once CI
-passes, and the merge deploys the site:
+- `apps/website/` contains the static Astro site, including the Markdown in `src/content/articles/`. The admin stub runs locally only.
+- `infra/` contains the TypeScript CDK app for beta. The website uses TypeScript 7 and CDK uses 5.9. Each workspace runs its own compiler against its own configuration.
 
-| Source                                    | Auto-merges | Notes                                                            |
-| ----------------------------------------- | ----------- | ---------------------------------------------------------------- |
-| `deps/upgrades` (npm within major)        | Yes         | Versions must be 3 days old; see `dep-upgrades-check.sh`         |
-| Dependabot GitHub Actions                 | Non-major   | Grouped weekly on Thursdays with a 3-day cooldown                |
-| `deps/npm-majors` (npm new major version) | No          | Opened even when the build breaks; fix on the branch, then merge |
+## Local development
 
-A PR that fails CI stays open, and the next weekly run updates the same branch.
+Use Node 24 and npm 11. Run `npm ci` at the root, then `npm run dev`. To preview static output, run `npm run build` followed by `npm run preview`. Install dependencies with `npm install -w apps/website <package>` or `npm install -w infra <package>` to update the shared lockfile.
 
-### Repository setup
+## Publishing
 
-Upgrade PRs are opened and merged with a token for the `cottongeeks-deps`
-GitHub App, because PRs and merges made with `GITHUB_TOKEN` trigger no
-workflows: CI would never run on the PR and the merge would never deploy.
+Pull requests and pushes to `main` run `npm run fmt:check`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run synth`. Dependabot proposes npm and GitHub Actions updates weekly for manual review.
 
-1. Install `cottongeeks-deps` on this repository. It needs Contents, Pull
-   requests, and Workflows set to read and write.
-2. Store its client ID and private key as both Actions and Dependabot secrets.
-   Workflows that Dependabot triggers can read only Dependabot secrets.
+After checks pass on `main`, GitHub Actions publishes the checked build to the private beta bucket. Run **CI** manually on `main` to republish. A dedicated OIDC role permits only bucket listing and object writes and deletes. Hashed assets upload first and stay available for cached pages. CloudFront caches pages for a minute by default. Beta is public and sends `X-Robots-Tag: noindex`.
 
-   ```sh
-   for app in actions dependabot; do
-     gh secret set DEPS_APP_CLIENT_ID --app "$app" --body "<client id>"
-     gh secret set DEPS_APP_PRIVATE_KEY --app "$app" < path/to/private-key.pem
-   done
-   ```
+## Infrastructure
 
-3. Allow auto-merge and delete merged branches:
+CI synthesizes the stack without AWS credentials. To apply an infrastructure change, review `infra/cdk.out/CottongeeksBeta.template.json` after `npm run synth`, then run `npm run deploy -w infra` with the AWS CLI signed into the hosting account. CDK emits a standalone template for CloudFormation in `us-east-1`; this asset-free stack needs no CDK bootstrap.
 
-   ```sh
-   gh repo edit cottongeeks/cottongeeks.com --enable-auto-merge --delete-branch-on-merge
-   ```
-
-4. Require the CI `checks` job on `main`. Repository admins bypass the rule, so
-   direct pushes still work. Without a required check, auto-merge would merge
-   before CI finishes.
-
-   ```sh
-   gh api repos/cottongeeks/cottongeeks.com/rulesets --method POST --input - <<'JSON'
-   {
-     "name": "require-ci",
-     "target": "branch",
-     "enforcement": "active",
-     "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
-     "bypass_actors": [{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }],
-     "rules": [{
-       "type": "required_status_checks",
-       "parameters": {
-         "strict_required_status_checks_policy": false,
-         "required_status_checks": [{ "context": "checks", "integration_id": 15368 }]
-       }
-     }]
-   }
-   JSON
-   ```
+The stack imports the existing public Route 53 zone and GitHub OIDC provider. It creates the beta certificate, distribution, origin bucket, DNS aliases and publisher role. If the stack is recreated, copy its `BetaBucket` and `PublisherArn` outputs into the repository's Actions variables `BETA_BUCKET` and `BETA_ROLE_ARN` respectively. The publisher trust policy uses GitHub's immutable owner and repository IDs.

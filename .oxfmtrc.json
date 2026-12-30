@@ -10,7 +10,15 @@
   "endOfLine": "lf",
   "bracketSameLine": false,
   "sortTailwindcss": {
-    "stylesheet": "./src/styles/articles.css"
+    "stylesheet": "./apps/website/src/styles/articles.css"
   },
-  "ignorePatterns": ["dist", "build", "coverage", ".astro", "CLAUDE.md", "package-lock.json"]
+  "ignorePatterns": [
+    "**/dist",
+    "**/cdk.out",
+    "build",
+    "coverage",
+    "**/.astro",
+    "CLAUDE.md",
+    "package-lock.json"
+  ]
 }

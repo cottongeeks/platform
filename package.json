@@ -1,45 +1,26 @@
 {
-  "name": "cottongeeks-dev",
-  "version": "0.0.1",
+  "name": "@cottongeeks/platform",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "infra"
+  ],
   "type": "module",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview",
-    "admin": "node src/admin/main.ts",
-    "astro": "astro",
-    "lint": "astro sync && oxlint",
-    "typecheck": "astro sync && tsc --noEmit --runExternalCode -p tsconfig.check.json",
+    "dev": "npm run dev -w apps/website --",
+    "preview": "npm run preview -w apps/website --",
+    "admin": "npm run admin -w apps/website",
+    "build": "npm run build -w apps/website",
+    "synth": "npm run synth -w infra",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test --workspaces",
+    "lint": "npm run sync -w apps/website && oxlint",
     "fmt": "oxfmt",
-    "fmt:check": "oxfmt --check",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "@astrojs/markdown-satteri": "^0.5.1",
-    "@astrojs/rss": "^4.0.20",
-    "@effect/platform-node": "^4.2.3",
-    "@primer/octicons": "^19.44.0",
-    "@tailwindcss/vite": "^4.3.5",
-    "@webtui/css": "^0.1.10",
-    "@webtui/theme-catppuccin": "^0.0.5",
-    "astro": "^7.5.5",
-    "effect": "^4.2.3",
-    "github-slugger": "^2.0.0",
-    "katex": "^0.19.5",
-    "satteri": "^0.12.0",
-    "sharp": "^0.35.6",
-    "tailwindcss": "^4.3.5",
-    "yaml": "^2.9.1"
+    "fmt:check": "oxfmt --check"
   },
   "devDependencies": {
-    "@effect/vitest": "^4.2.3",
-    "@types/node": "^26.6.12",
     "oxfmt": "^0.85.0",
     "oxlint": "^1.100.0",
-    "oxlint-tsgolint": "^7.1.2000",
-    "typescript": "^7.1.2",
-    "vite-plugin-oxlint": "^2.2.1",
-    "vitest": "^5.1.2"
+    "oxlint-tsgolint": "^7.1.2000"
   }
 }

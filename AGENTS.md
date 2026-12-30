@@ -2,7 +2,9 @@
 
 ## Project Overview
 
-This is **cottongeeks.com**, the website and blog of the Cottongeeks LLC consultancy. Astro builds every page to static HTML for S3 behind CloudFront, articles are Markdown with MDX-style component tags that mount Effect UI components in the browser, and the homepage background is Conway's Game of Life.
+- Run npm commands from the monorepo root with Node 24. Keep the single root lockfile and each workspace's own TypeScript version.
+- `apps/website/` owns the Astro site and all content. Website paths below are relative to that workspace.
+- `infra/` owns the AWS CDK stack for beta only. Production DNS and hosting still belong to the original site.
 
 ## Development Commands
 
@@ -12,8 +14,9 @@ npm run build          # Static build into dist/, every page as an HTML file
 npm run preview        # Serve dist/ locally
 npm run admin          # Run the admin server (HOST/PORT, default localhost:4322)
 npm run lint           # astro sync + oxlint (type-aware, via tsgolint)
-npm run typecheck      # astro sync + tsc (TypeScript 7), with articles' frontmatter and component tags checked
-npm test               # vitest
+npm run typecheck      # Website (TS 7, including Markdown) and infra (TS 5)
+npm test               # Vitest and CDK assertions
+npm run synth          # Generate the beta CloudFormation template without deploying
 npm run fmt            # oxfmt
 npm run fmt:check
 ```
@@ -90,7 +93,7 @@ To add a component, write one module in `src/components/` that exports an Effect
 
 ### Deployment
 
-- Merging to `main` deploys the site: `build-deploy.yml` runs `npm run build` and syncs `dist/` to the `cottongeeks-site` S3 bucket behind CloudFront. The `file` build format keeps the URLs and file names the site has always had.
+- `ci.yml` publishes `apps/website/dist/` to beta after checks on `main`. Infrastructure changes require a separate deployment; see [README](README.md#infrastructure).
 - The admin is not deployed. Its code and tests stay in `src/admin/`, and it runs locally with `npm run admin`. The plan is a Lambda Web Function that CloudFront sends `/admin*` to, with cookies forwarded and no caching; further Effect apps would get their own path prefix, such as `/apps/<name>/`.
 
 ## Development Notes
@@ -118,8 +121,6 @@ For logs, prefer `aws logs start-query` instead of `aws logs filter` because the
 ### Github Actions Convention
 
 Keep workflow YAML files declarative. Do not inline multiline or complex bash in `run:` blocks — extract any non-trivial shell logic into a script under .github/scripts/ and call it from the workflow step.
-
-Merging to `main` deploys the site. Non-major dependency upgrade PRs merge automatically once CI passes, as described in [Dependency upgrades](README.md#dependency-upgrades).
 
 ### Adding Articles
 

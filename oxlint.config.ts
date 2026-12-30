@@ -15,11 +15,11 @@ export default defineConfig({
     es2024: true,
   },
   // Type-aware rules run through oxlint-tsgolint, which uses TypeScript 7 (tsgo)
-  // and picks up ./tsconfig.json.
+  // and picks up each workspace's tsconfig.json.
   options: {
     typeAware: true,
   },
-  ignorePatterns: ['dist', '.astro'],
+  ignorePatterns: ['**/dist', '**/.astro', '**/cdk.out'],
   rules: {
     // @eslint/js recommended rules outside the correctness category.
     'no-array-constructor': 'error',
