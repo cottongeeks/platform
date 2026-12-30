@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/Article.ts",
+    "./embeds/*": "./src/embeds/*.ts",
     "./frontmatter": "./src/frontmatter.ts",
     "./markdown": "./src/markdown.ts",
     "./markdown.css": "./src/markdown.css"

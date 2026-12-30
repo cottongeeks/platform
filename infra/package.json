@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "synth": "npm run build -w @cottongeeks/admin && cdk synth --quiet",
+    "synth": "npm run build -w @cottongeeks/admin -w @cottongeeks/backend && cdk synth --quiet",
     "test": "node --test test/*.test.ts",
     "deploy:til": "npm run typecheck && cdk synth CottongeeksTil --quiet && bash bin/deploy.sh --til",
     "deploy:production": "npm run typecheck && cdk synth CottongeeksProduction --quiet && bash bin/deploy.sh --production",

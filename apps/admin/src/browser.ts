@@ -1,17 +1,15 @@
 import { Effect, Layer, Queue, Schema, Stream } from 'effect'
 import { Command, Mount, UiSchema } from 'effect/ui'
 import { BrowserHost, Html } from 'effect/ui/html'
-import { ArticleRow, articlesUrl, clientId, Viewer, sessionUrl } from './contract.ts'
+import { clientId, editorUrl, Viewer, sessionUrl } from './contract.ts'
 
 // The email is only a Google login hint. Only the server can restore a session.
 const lastEmail = 'cg_admin_last_email'
 const SessionResponse = Schema.Struct({ session: Schema.NullOr(Viewer) })
-const Articles = Schema.Array(ArticleRow)
 const Message = UiSchema.TaggedEnum({
   GoogleReady: {},
   Credential: { credential: Schema.String },
   SessionChanged: { session: Schema.NullOr(Viewer), signedOut: Schema.Boolean },
-  LoadedArticles: { articles: Articles },
   SignOut: {},
   Failed: { error: Schema.String },
 })
@@ -157,26 +155,11 @@ const RequestSession = Command.make(
     ),
 )
 
-const LoadArticles = Command.make('LoadArticles', {}, () =>
-  Effect.tryPromise(async () => {
-    const response = await fetch(articlesUrl)
-    if (!response.ok) throw new Error('Article request failed')
-    return Message.LoadedArticles({
-      articles: Schema.decodeUnknownSync(Articles)(await response.json()),
-    })
-  }).pipe(
-    Effect.catch(() =>
-      Effect.succeed(Message.Failed({ error: 'Articles could not load. Reload to try again.' })),
-    ),
-  ),
-)
-
 const Admin = Html.component({
   name: 'Admin',
   props: Schema.Struct({}),
   model: Schema.Struct({
     session: Schema.NullOr(Viewer),
-    articles: Schema.NullOr(Articles),
     pending: Schema.Literals(['checking', 'google', 'login', 'logout', 'idle']),
     signedOut: Schema.Boolean,
     error: Schema.String,
@@ -184,7 +167,7 @@ const Admin = Html.component({
   message: Message,
 }).make({
   init: $ =>
-    $.set({ session: null, articles: null, pending: 'checking', signedOut: false, error: '' }).run(
+    $.set({ session: null, pending: 'checking', signedOut: false, error: '' }).run(
       RequestSession.make({ method: 'GET' }),
     ),
   update: {
@@ -196,27 +179,20 @@ const Admin = Html.component({
             RequestSession.make({ method: 'POST', credential }),
           ),
     SessionChanged: ($, { session, signedOut }) =>
-      session
-        ? $.evolve({ session, signedOut, pending: 'idle', error: '' }).run(LoadArticles.make())
-        : $.evolve({ session, signedOut, pending: 'google', articles: null, error: '' }),
-    LoadedArticles: ($, { articles }) => ($.model.session ? $.evolve({ articles }) : $.model),
+      $.evolve({ session, signedOut, pending: session ? 'idle' : 'google', error: '' }),
     SignOut: $ =>
-      $.evolve({ pending: 'logout', error: '' }).run(
-        Command.interrupt(LoadArticles),
-        RequestSession.make({ method: 'DELETE' }),
-      ),
+      $.evolve({ pending: 'logout', error: '' }).run(RequestSession.make({ method: 'DELETE' })),
     Failed: ($, { error }) => $.evolve({ error, pending: 'idle' }),
   },
-  view: (h, { session, pending, articles, signedOut, error }) => {
+  view: (h, { session, pending, signedOut, error }) => {
     const brand = h.header.children(h.strong('cottongeeks'), ' / admin')
     const warning = error ? h.p.class('warning').attr('role', 'alert').children(error) : null
-    if (pending === 'checking')
-      return h.main.class('login').children(brand, h.p('Checking session…'))
+    if (pending === 'checking') return h.main.children(brand, h.p('Checking session…'))
     if (!session)
-      return h.main.class('login').children(
+      return h.main.children(
         brand,
         h.h1('Sign in as admin.'),
-        h.p('Use an authorized Google account to view articles and drafts.'),
+        h.p('Use an authorized Google account to create TILs.'),
         h.div
           .class('google')
           .attr('aria-disabled', pending === 'idle' ? 'false' : 'true')
@@ -226,51 +202,34 @@ const Admin = Html.component({
         pending === 'login' ? h.p('Signing in…') : null,
         warning,
       )
+    if ('agent' in session)
+      return h.main.children(
+        brand,
+        h.div.class('session').children(h.p('Agent access · Read only')),
+        h.a.attr('href', editorUrl).children('View TIL editor →'),
+      )
     return h.main.children(
       brand,
-      'agent' in session
-        ? h.div.class('session').children(h.p('Agent access · Read only'))
-        : h.div.class('session').children(
-            session.picture
-              ? h.img
-                  .attr('src', session.picture)
-                  .attr('alt', '')
-                  .attr('referrerpolicy', 'no-referrer')
-                  .attr('width', '40')
-                  .attr('height', '40')
-              : null,
-            h.div.children(
-              h.p(`Signed in as ${session.name ?? session.email}`),
-              session.name ? h.p(session.email) : null,
-            ),
-            h.button
-              .disabled(pending === 'logout')
-              .on('click', Message.SignOut())
-              .children('Sign out'),
-          ),
-      'agent' in session
-        ? null
-        : h.small('Your session lasts 30 days and renews as you use the site.'),
+      h.div.class('session').children(
+        session.picture
+          ? h.img
+              .attr('src', session.picture)
+              .attr('alt', '')
+              .attr('referrerpolicy', 'no-referrer')
+              .attr('width', '40')
+              .attr('height', '40')
+          : null,
+        h.div.children(
+          h.p(`Signed in as ${session.name ?? session.email}`),
+          session.name ? h.p(session.email) : null,
+        ),
+        h.button
+          .disabled(pending === 'logout')
+          .on('click', Message.SignOut())
+          .children('Sign out'),
+      ),
       warning,
-      h.h1('Articles'),
-      articles
-        ? h.table.children(
-            h.thead.children(h.tr.children(h.th('Date'), h.th('Title'), h.th('Status'))),
-            h.tbody.children(
-              articles.map(article =>
-                h.tr.children(
-                  h.td(article.date),
-                  h.td.children(h.a.attr('href', article.url).children(article.title)),
-                  h.td.children(
-                    article.draft ? h.span.class('warning').children('draft') : 'published',
-                  ),
-                ),
-              ),
-            ),
-          )
-        : error
-          ? null
-          : h.p('Loading articles…'),
+      h.a.attr('href', editorUrl).children('New TIL →'),
     )
   },
 })

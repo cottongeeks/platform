@@ -2,8 +2,9 @@ import { Option } from 'effect'
 
 // One kind of embed, such as a YouTube video: the HTML it writes for a URL it
 // recognizes, or none for any other URL.
-export interface Embed {
+export interface Embed<A> {
   readonly name: string
+  readonly match: (url: URL) => Option.Option<A>
   readonly html: (url: URL) => Option.Option<string>
 }
 
@@ -14,8 +15,9 @@ export const defineEmbed = <A>(embed: {
   readonly name: string
   readonly match: (url: URL) => Option.Option<A>
   readonly render: (data: A) => string
-}): Embed => ({
+}): Embed<A> => ({
   name: embed.name,
+  match: embed.match,
   html: url => Option.map(embed.match(url), embed.render),
 })
 

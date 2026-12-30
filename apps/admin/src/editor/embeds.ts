@@ -1,0 +1,189 @@
+// Standalone embeds reveal their Markdown when the cursor moves onto the line.
+import { syntaxTree } from '@codemirror/language'
+import { Prec, StateField, type EditorState, type Range } from '@codemirror/state'
+import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '@codemirror/view'
+import { images } from './images'
+import { embedTarget, parseHttpUrl, type EmbedTarget } from './pasteRules'
+
+type Target = EmbedTarget | { kind: 'image'; name: string }
+
+function render(target: Target, box: HTMLElement, state: EditorState) {
+  switch (target.kind) {
+    case 'image': {
+      const file = state.facet(images).get(target.name)
+      if (!file) return box.replaceChildren('Missing image. Attach it again.')
+      const image = box.appendChild(document.createElement('img'))
+      image.alt = 'Attached image'
+      image.src = URL.createObjectURL(file)
+      return
+    }
+    case 'github': {
+      const image = box.appendChild(document.createElement('img'))
+      image.alt = target.repo
+      image.src = `https://opengraph.githubassets.com/1/${target.repo}`
+      return
+    }
+    case 'playlist':
+    case 'youtube': {
+      // The attributes of YouTube's own embed code.
+      const frame = box.appendChild(document.createElement('iframe'))
+      frame.src =
+        target.kind === 'playlist'
+          ? `https://www.youtube.com/embed/videoseries?list=${target.list}`
+          : `https://www.youtube.com/embed/${target.id}${target.start ? `?start=${target.start}` : ''}`
+      frame.title = 'YouTube video player'
+      frame.allow =
+        'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
+      frame.referrerPolicy = 'strict-origin-when-cross-origin'
+      frame.allowFullscreen = true
+      if (target.kind === 'youtube' && target.vertical) frame.className = 'is-vertical'
+      return
+    }
+    case 'x': {
+      // Keep third-party scripts out of the authenticated admin document.
+      const frame = box.appendChild(document.createElement('iframe'))
+      frame.title = 'X post'
+      frame.src = `https://platform.twitter.com/embed/Tweet.html?id=${target.id}&theme=dark&dnt=true`
+    }
+  }
+}
+
+type EmbedElement = HTMLDivElement & { observer?: ResizeObserver }
+
+class EmbedWidget extends WidgetType {
+  readonly target: Target
+  readonly source: string
+  constructor(target: Target, source: string) {
+    super()
+    this.target = target
+    this.source = source
+  }
+
+  // The same source keeps its DOM, so a playing video survives edits elsewhere.
+  override eq(other: EmbedWidget) {
+    return other.source === this.source
+  }
+
+  toDOM(view: EditorView) {
+    const outer: EmbedElement = document.createElement('div')
+    outer.className = `cm-embed is-${this.target.kind}`
+    const box = outer.appendChild(document.createElement('div'))
+    // Rounds the embed up to whole rows, so the text below stays on the grid.
+    outer.observer = new ResizeObserver(() => {
+      const row = parseFloat(getComputedStyle(outer).lineHeight)
+      outer.style.height = `${Math.ceil(box.offsetHeight / row) * row}px`
+      view.requestMeasure()
+    })
+    outer.observer.observe(box)
+    render(this.target, box, view.state)
+    return outer
+  }
+
+  override destroy(outer: EmbedElement) {
+    outer.observer?.disconnect()
+    const image = outer.querySelector('img')
+    if (image?.src.startsWith('blob:')) URL.revokeObjectURL(image.src)
+  }
+
+  // Clicking the embed puts the cursor on its line, which shows the Markdown.
+  override ignoreEvent() {
+    return false
+  }
+}
+
+// Every embed in the note, with where its Markdown starts and ends.
+function findEmbeds(
+  state: EditorState,
+): { from: number; to: number; target: Target; source: string }[] {
+  const embeds: { from: number; to: number; target: Target; source: string }[] = []
+  syntaxTree(state).iterate({
+    enter(node) {
+      if (!['Image', 'Link', 'Autolink', 'URL'].includes(node.name)) return
+      const urlNode = node.name === 'URL' ? node : node.node.getChild('URL')
+      const url = urlNode && state.sliceDoc(urlNode.from, urlNode.to).replace(/^<(.*)>$/, '$1')
+      if (!url) return false
+      const paragraph = node.node.parent
+      const standalone =
+        paragraph?.name === 'Paragraph' &&
+        paragraph.parent?.name === 'Document' &&
+        paragraph.from === node.from &&
+        paragraph.to === node.to
+      const parsed = standalone ? parseHttpUrl(url) : null
+      const target: Target | null =
+        node.name === 'Image' && url.startsWith('attachment:')
+          ? { kind: 'image', name: url.slice('attachment:'.length) }
+          : parsed && embedTarget(parsed)
+      if (target) embeds.push({ from: node.from, to: node.to, target, source: url })
+      return false
+    },
+  })
+  return embeds
+}
+
+function embedDecorations(state: EditorState): DecorationSet {
+  const decorations: Range<Decoration>[] = []
+  for (const { from, to, target, source } of findEmbeds(state)) {
+    const widget = new EmbedWidget(target, source)
+    const line = state.doc.lineAt(from)
+    const alone = to <= line.to && line.text.trim() === state.sliceDoc(from, to)
+    const editing = state.selection.ranges.some(r => r.from <= line.to && r.to >= line.from)
+    const end = state.doc.lineAt(to).to
+    // Below the line, the widget starts the next line rather than ending this
+    // one: CodeMirror drops a line break after each keystroke typed in front
+    // of a block widget at the end of a line.
+    const below =
+      end < state.doc.length
+        ? Decoration.widget({ widget, block: true, side: -1 }).range(end + 1)
+        : Decoration.widget({ widget, block: true, side: 1 }).range(end)
+    decorations.push(
+      alone && !editing
+        ? Decoration.replace({ widget, block: true }).range(line.from, line.to)
+        : below,
+    )
+  }
+  return Decoration.set(decorations, true)
+}
+
+// Block widgets change the layout, so they come from a state field.
+const embedField = StateField.define<DecorationSet>({
+  create: embedDecorations,
+  update(decorations, transaction) {
+    const reparsed = syntaxTree(transaction.startState) !== syntaxTree(transaction.state)
+    return transaction.docChanged || transaction.selection || reparsed
+      ? embedDecorations(transaction.state)
+      : decorations
+  },
+  provide: field => EditorView.decorations.from(field),
+})
+
+// Up and Down would jump over a line the embed hides; stop on it instead, so
+// its Markdown shows.
+function moveOntoEmbed(view: EditorView, forward: boolean): boolean {
+  const { state } = view
+  const range = state.selection.main
+  const line = state.doc.lineAt(range.head)
+  const number = line.number + (forward ? 1 : -1)
+  if (!range.empty || number < 1 || number > state.doc.lines) return false
+  // Still inside a wrapped line: move as usual.
+  const moved = view.moveVertically(range, forward)
+  if (moved.head !== range.head && state.doc.lineAt(moved.head).number === line.number) return false
+
+  const next = state.doc.line(number)
+  let hidden = false
+  state.field(embedField).between(next.from, next.to, (from, to) => {
+    if (from === next.from && to === next.to) hidden = true
+  })
+  if (!hidden) return false
+  view.dispatch({ selection: { anchor: next.from }, scrollIntoView: true })
+  return true
+}
+
+export const embeds = [
+  embedField,
+  Prec.high(
+    keymap.of([
+      { key: 'ArrowDown', run: view => moveOntoEmbed(view, true) },
+      { key: 'ArrowUp', run: view => moveOntoEmbed(view, false) },
+    ]),
+  ),
+]

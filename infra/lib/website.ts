@@ -107,6 +107,52 @@ export class Website extends Stack {
     host: string,
     adminBucket: s3.IBucket,
   ) {
+    // Uploads go directly to private, short-lived staging rather than through
+    // Lambda's synchronous payload limit. Only the backend signs PUTs.
+    const uploads = new s3.Bucket(this, 'Uploads', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      lifecycleRules: [{ expiration: Duration.days(1) }],
+      cors: [
+        {
+          allowedMethods: [s3.HttpMethods.PUT],
+          allowedOrigins: [`https://${host}`],
+          allowedHeaders: ['Content-Type'],
+        },
+      ],
+    })
+    const backend = new lambda.Function(this, 'Backend', {
+      runtime: lambda.Runtime.NODEJS_24_X,
+      handler: 'index.handler',
+      code: lambda.Code.fromBucket(
+        adminBucket,
+        'backend.zip',
+        new CfnParameter(this, 'BackendCodeVersion', { type: 'String' }).valueAsString,
+      ),
+      timeout: Duration.seconds(90),
+      // This account caps Lambda memory at 3008 MiB.
+      memorySize: 3008,
+      environment: { UPLOAD_BUCKET: uploads.bucketName, BACKEND_SECRET: 'CottongeeksBackend' },
+    })
+    backend.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:GetObject', 's3:PutObject'],
+        resources: [uploads.arnForObjects('til/*')],
+      }),
+    )
+    // The operator provisions the GitHub App key separately. Neither CI nor
+    // the web function needs the secret value in its environment.
+    backend.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['secretsmanager:GetSecretValue'],
+        resources: [
+          this.formatArn({
+            service: 'secretsmanager',
+            resource: 'secret:CottongeeksBackend-??????',
+          }),
+        ],
+      }),
+    )
     const admin = new lambda.WebFunction(this, 'Admin', {
       code: lambda.WebFunctionCode.fromBucket(
         adminBucket,
@@ -115,9 +161,12 @@ export class Website extends Stack {
       ),
       runtime: lambda.WebFunctionRuntime.NODEJS_24_X,
       entryPoint: 'index.mjs',
+      timeout: Duration.seconds(100),
       defaultEndpointAuth: lambda.WebFunctionAuthType.IAM_AUTH,
       environment: {
         NODE_ENV: 'production',
+        BACKEND_FUNCTION: backend.functionName,
+        UPLOAD_ORIGIN: `https://${uploads.bucketRegionalDomainName}`,
         ADMIN_ORIGIN: `https://${host}`,
         ADMIN_SESSION_SECRET_PARAMETER: '/cottongeeks/admin/session-secret',
         ADMIN_AGENT_TOKEN_SHA256_PARAMETER: '/cottongeeks/admin/agent-api-token-sha256',
@@ -128,12 +177,14 @@ export class Website extends Stack {
     admin.role.addManagedPolicy(
       iam.ManagedPolicy.fromManagedPolicyName(this, 'SessionRead', 'CottongeeksAdminSessionRead'),
     )
+    backend.grantInvoke(admin)
     // Web Functions require always-amz-auth, unlike ordinary Lambda Function URLs.
     const control = new cf.FunctionUrlOriginAccessControl(this, 'AdminAccess', {
       signing: cf.Signing.SIGV4_ALWAYS_AMZ_AUTH,
     })
     const adminOrigin = new HttpOrigin(admin.endpoint.domainName, {
       originAccessControlId: control.originAccessControlId,
+      readTimeout: Duration.seconds(110),
     })
     const adminRequests = new cf.OriginRequestPolicy(this, 'AdminRequests', {
       cookieBehavior: cf.OriginRequestCookieBehavior.allowList('cg_admin_session'),

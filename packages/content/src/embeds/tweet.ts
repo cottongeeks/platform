@@ -25,8 +25,9 @@ interface Post {
 
 const postIn = (url: URL): Option.Option<Post> => {
   if (!hosts.has(url.hostname)) return Option.none()
-  const [handle = '', status, id = ''] = url.pathname.split('/').filter(segment => segment !== '')
-  return status === 'status' && isHandle(handle) && isPostId(id)
+  const path = url.pathname.replace(/^\/i\/web\//, '/i/')
+  const [handle = '', status, id = ''] = path.split('/').filter(segment => segment !== '')
+  return (status === 'status' || status === 'statuses') && isHandle(handle) && isPostId(id)
     ? Option.some({ handle, id })
     : Option.none()
 }

@@ -8,9 +8,8 @@ import { fileURLToPath } from 'node:url'
 import { ArticleFrontmatter } from '@cottongeeks/content'
 
 // Astro validates collections with Zod. This adapter runs an Effect Schema
-// instead, so the article model has a single definition that the admin
-// shares. Each issue keeps its path, so the error lists every field that is
-// wrong, such as `draft: Expected boolean`.
+// instead, so the article model has a single definition. Each issue keeps
+// its path, so the error names each field, such as `draft: Expected boolean`.
 const fromEffectSchema = <S extends Schema.Decoder<unknown>>(schema: S) => {
   const { validate } = Schema.toStandardSchemaV1(schema)['~standard']
   return z.unknown().transform(async (input, ctx): Promise<S['Type']> => {

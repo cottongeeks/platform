@@ -17,11 +17,11 @@
 - Add Markdown files to [apps/website/src/content/articles/](apps/website/src/content/articles/). Follow [demo.md](apps/website/src/content/articles/demo.md) for YAML frontmatter: `title`, `slug`, `date` (`YYYY-MM-DD`), `draft` (boolean) and `description` for the listing and RSS. Use a unique slug of lowercase letters and digits with hyphens between words.
 - **Drafts are public by URL.** Changing the date or slug changes `/articles/YYYY-MM-DD-<slug>`. Set `draft: false` to include an article in the production listing and RSS. The dev listing includes drafts.
 - Store article images in `attachments/<slug>/` beside the Markdown. Use descriptive alt text and relative paths like `./attachments/demo/nvim_scratch.png` so Astro optimizes images into `/_astro/`. Leading `/` bypasses optimization. Keep site-wide assets in `apps/website/public/`.
-- Keep `ArticleFrontmatter`, YAML settings, URLs and date formatting in `@cottongeeks/content` so Astro and the admin agree. Preserve the duplicate-slug check in `apps/website/src/content.config.ts`: Astro can silently replace entries on a cold build.
+- Keep `ArticleFrontmatter`, YAML settings, URLs and date formatting in `@cottongeeks/content`. Preserve the duplicate-slug check in `apps/website/src/content.config.ts`: Astro can silently replace entries on a cold build.
 
 ### TIL notes
 
-- Every note in [content/til/](content/til/) is public. Write only the Markdown body, without frontmatter. Name files `MM-DD-YYYY HH:mm.md` using local time as written, one entry per minute. For example, `02-26-2025 13:57.md` appears in `/archive/2025-02`.
+- Every note in [content/til/](content/til/) is public. Write only the Markdown body, without frontmatter. Name new files `MM-DD-YYYY HH:mm.md` in UTC, one entry per minute. Display timestamps as written. For example, `02-26-2025 13:57.md` appears in `/archive/2025-02`.
 - Link images with relative paths such as `./attachments/diagram.png`. Keep the six latest notes in full on the homepage and all months in `/archive`.
 
 ### Shared Markdown
@@ -44,14 +44,14 @@
 
 ## Admin
 
-- Keep the Effect server, Effect UI client and session types in `apps/admin/`. Bundle separately from Astro. Development reads the website’s Markdown on each article request; production reads the snapshot in the admin ZIP.
-- The local server defaults to `http://localhost:3000/`. Override `HOST`, `PORT` or `ARTICLES_DIR` as needed. Use `DEV_ADMIN_BYPASS=true npm run admin` to test locally without Google. Exclude the bypass from production. Development generates a temporary key on restart if `ADMIN_SESSION_SECRET` is unset; production requires at least 32 characters.
+- Keep the Effect server, Effect UI client, `/til` editor and session types in `apps/admin/`. Bundle separately from Astro. Validate `POST /api/til` before invoking [the private backend](services/backend/) via IAM. Keep file naming, image processing and GitHub publishing in the backend.
+- The local server defaults to `http://localhost:3000/`. Override `HOST` or `PORT` as needed. Use `DEV_ADMIN_BYPASS=true npm run admin` to test locally without Google. Local saves preview the files with in-memory uploads and no AWS, GitHub or LinkPreview requests. Exclude the bypass and preview from production. Development generates a temporary key on restart if `ADMIN_SESSION_SECRET` is unset; production requires at least 32 characters.
 
 ### Google sign-in and sessions
 
 - For the [web client](apps/admin/src/contract.ts), register `http://localhost`, `http://localhost:3000` and `https://admin.cottongeeks.com` as JavaScript origins in [Google Cloud](https://console.cloud.google.com/auth/clients). For other origins, register the exact `ADMIN_ORIGIN` without a trailing slash. Use HTTPS outside localhost. Include the [AdminEmail accounts](apps/admin/src/session-token.ts) in the consent screen audience.
-- Verify the Google ID token from the button or One Tap at `POST /api/session`. Require a verified `AdminEmail` address. No redirect URI or client secret is needed. Check the signed HttpOnly cookie and allowlist on every browser session and article read.
-- Only `GET /api/session` and `GET /api/articles` accept `X-Admin-Token` instead of a cookie. Use an origin-scoped proxy placeholder for `admin.cottongeeks.com`. Never issue an agent cookie. Generate a token as 32 random bytes encoded as lowercase hex. Store only the lowercase SHA-256 hex digest of that text (no newline) in the standard SSM `SecureString` `/cottongeeks/admin/agent-api-token-sha256`. Use `ADMIN_AGENT_TOKEN_SHA256` for local tests.
+- Verify the Google ID token from the button or One Tap at `POST /api/session`. Require a verified `AdminEmail` address. No redirect URI or client secret is needed. Check the signed HttpOnly cookie and allowlist on every protected browser request. Require the admin origin for writes.
+- Accept `X-Admin-Token` instead of a cookie for protected GET requests only. Reject writes with that header even when a cookie is present. Use an origin-scoped proxy placeholder for `admin.cottongeeks.com`. Never issue an agent cookie. Generate a token as 32 random bytes encoded as lowercase hex. Store only the lowercase SHA-256 hex digest of that text (no newline) in the standard SSM `SecureString` `/cottongeeks/admin/agent-api-token-sha256`. Use `ADMIN_AGENT_TOKEN_SHA256` for local tests.
 - Renew the 30-day session on the first authenticated read after a day. Use the last email only as a login hint. On sign-out, clear the cookie and hint, disable automatic selection and skip One Tap until reload.
 - Keep responses `private, no-store`. Route all `admin.cottongeeks.com` paths directly to the IAM-protected Lambda Web Function without Astro rewrites. CloudFront must sign requests, disable caching and forward only the session cookie named in [server.ts](apps/admin/src/server.ts).
 
@@ -64,7 +64,7 @@
 ### Releases from main
 
 - Use [CI](.github/workflows/ci.yml) on `main` after the first deployment. To retry, [run CI manually](https://github.com/cottongeeks/platform/actions/workflows/ci.yml) on `main`. Publish the tested builds. The [TIL script](.github/scripts/publish-til.sh) compares output paths and bytes, including shared CSS and renderer changes, against the last successful `_deploy/` marker. Skip writes for unchanged builds.
-- Keep [infrastructure deployments](.github/workflows/infrastructure.yml) serialized. Skip superseded commits and [recheck digests](infra/bin/deploy.sh) before deploying only changed stacks. Compare each static template independently. The admin digest covers both admin templates and the reproducible ZIP, including article Markdown.
+- Keep [infrastructure deployments](.github/workflows/infrastructure.yml) serialized. Skip superseded commits and [recheck digests](infra/bin/deploy.sh) before deploying only changed stacks. Compare each static template independently. The admin digest covers both admin templates and both reproducible Lambda ZIPs.
 - Reuse `CottongeeksInfrastructure` via GitHub OIDC on `main` for every deployment. Keep runtime roles separate. Restrict comparison to describing the three site stacks and each publishing session to listing, writing and deleting in its own bucket via IAM session policies. Only the infrastructure job gets the full deployment policy.
 
 ### First deployment and CI permissions
@@ -73,7 +73,8 @@
 - For `www`, run `npm run deploy:production -w infra` to create `CottongeeksProduction`. Publish `apps/website/dist/` to its `ProductionBucket` output using the CI sync steps.
 - For TIL, run `npm run deploy:til -w infra` to create `CottongeeksTil`. Export its `ProductionBucket` output as `BUCKET` and run `bash .github/scripts/publish-til.sh`. Verify the homepage and a monthly archive over HTTPS.
 - Before deploying admin, register the Google origin, provision `/cottongeeks/admin/session-secret` as a standard SSM `SecureString` with `aws/ssm`, and deploy `CottongeeksAdminSessionRead` via the operator stack. Rotation invalidates sessions as each process refreshes its 60-second cache.
-- Run `npm run deploy:admin -w infra` to upload the ZIP to the private versioned bucket in `CottongeeksAdminCode` and pin `CottongeeksAdmin` to that version. Verify sign-in at `/` and check `/api/session`.
+- For publishing, install a dedicated GitHub App on `cottongeeks/platform` only, with read/write Contents and Pull requests permissions. Keep required checks, rebase merging and auto-merge enabled. From the operator’s Mac store `appId`, `installationId` and `privateKey` (PEM) as JSON strings in the `CottongeeksBackend` Secrets Manager secret. Optional `linkPreviewKey` enables sending pasted URLs to LinkPreview for titles.
+- Run `npm run deploy:admin -w infra` from a Linux x64 orb for the native dependencies. This pins the admin and backend ZIP versions from `CottongeeksAdminCode` in `CottongeeksAdmin`. Use operator credentials for the first backend deployment to create the runtime roles and private one-day upload bucket. Verify sign-in at `/` and check `/api/session` and `/til`.
 - CI cannot grant itself permissions. When adding or recreating a site or changing CI access, grant only necessary actions on affected resources in [infra/github-deployer.yml](infra/github-deployer.yml). Deploy it separately with operator credentials as `CottongeeksGitHubDeployer` with `CAPABILITY_NAMED_IAM` before shipping dependent changes.
 - Read stack outputs with `aws cloudformation describe-stacks`. Pass `CottongeeksProduction`’s `DistributionId` and `ProductionBucket` unchanged, `CottongeeksTil`’s corresponding outputs as `TilDistributionId` and `TilBucket`, and `CottongeeksAdmin`’s `DistributionId` as `AdminDistributionId`. Set the GitHub Actions repository variable `PRODUCTION_ROLE_ARN` to the deployer stack’s `DeployerArn` output.
 

@@ -17,7 +17,7 @@ const admin = HttpRouter.toWebHandler(AdminRoutes.pipe(Layer.provide(HttpServer.
 const request = (path: string, init?: RequestInit) =>
   admin.handler(new Request(origin + path, init))
 const session = '/api/session'
-const articles = '/api/articles'
+const editor = '/til'
 
 beforeAll(async () => {
   vi.stubEnv('ADMIN_SESSION_SECRET', secret)
@@ -62,26 +62,40 @@ const login = async (claims = {}, signingKey = keys.privateKey) => {
 }
 
 describe('admin session', () => {
-  it('allows agent reads without issuing a cookie or accepting the token as a Google login', async () => {
+  it('allows read-only access to the admin without issuing an agent cookie', async () => {
     const headers = { 'X-Admin-Token': agentToken, origin }
     const probe = await request(session, { headers })
     expect(await probe.json()).toEqual({ session: { agent: true } })
-    const list = await request(articles, { headers })
-    expect(await list.json()).toContainEqual(expect.objectContaining({ draft: true }))
-    const write = await request(session, { method: 'POST', headers, body: '{}' })
-    expect(write.status).toBe(400)
-    for (const response of [probe, list, write]) {
+    const page = await request(editor, { headers })
+    expect(await page.text()).toContain('Agent access · Read only')
+    for (const response of [probe, page]) {
       expect(response.headers.has('set-cookie')).toBe(false)
       expect(response.headers.get('cache-control')).toBe('private, no-store')
     }
-    expect((await request(articles)).status).toBe(401)
+    expect((await request('/api/articles', { headers })).status).toBe(404)
+  })
+
+  it('blocks agent writes even with a valid browser cookie', async () => {
+    const cookie = (await login()).headers.get('set-cookie')?.split(';')[0] ?? ''
+    const headers = { 'X-Admin-Token': agentToken, origin, cookie }
+    for (const [method, path] of [
+      ['POST', session],
+      ['DELETE', session],
+      ['POST', '/api/til'],
+      ['PUT', '/api/preview/image'],
+    ] as const) {
+      const response = await request(path, { method, headers })
+      expect(response.status).toBe(403)
+      expect(response.headers.has('set-cookie')).toBe(false)
+      expect(response.headers.get('cache-control')).toBe('private, no-store')
+    }
   })
 
   it('rejects incorrect agent headers even with a valid browser cookie', async () => {
     const cookie = (await login()).headers.get('set-cookie')?.split(';')[0] ?? ''
     for (const value of ['invalid', 'ac'.repeat(32), digest]) {
       const headers = { cookie, 'X-Admin-Token': value }
-      expect((await request(articles, { headers })).status).toBe(401)
+      expect((await request(editor, { headers })).status).toBe(401)
     }
   })
 
@@ -95,14 +109,9 @@ describe('admin session', () => {
     const restored = await request(session, { headers })
     expect(await restored.json()).toEqual({ session: { email, ...profile } })
     expect(restored.headers.has('set-cookie')).toBe(false)
-    const list = await request(articles, { headers })
-    expect(list.headers.get('cache-control')).toBe('private, no-store')
-    expect(await list.json()).toContainEqual(
-      expect.objectContaining({
-        url: 'https://www.cottongeeks.com/articles/2024-06-22-demo',
-        draft: true,
-      }),
-    )
+    const page = await request(editor, { headers })
+    expect(page.headers.get('cache-control')).toBe('private, no-store')
+    expect(await page.text()).toContain('src="/til.js"')
     const logout = await request(session, { method: 'DELETE', headers })
     expect(await logout.json()).toEqual({ session: null })
     expect(logout.headers.get('set-cookie')).toContain(`${SESSION_COOKIE}=; Max-Age=0`)
@@ -117,13 +126,13 @@ describe('admin session', () => {
     expect((await request(session, { headers: { cookie } })).headers.has('set-cookie')).toBe(false)
     vi.setSystemTime(now + day + 1000)
     const renewed =
-      (await request(articles, { headers: { cookie } })).headers.get('set-cookie')?.split(';')[0] ??
+      (await request(editor, { headers: { cookie } })).headers.get('set-cookie')?.split(';')[0] ??
       ''
     vi.setSystemTime(now + 30 * day)
-    const expired = await request(articles, { headers: { cookie } })
-    expect(expired.status).toBe(401)
+    const expired = await request(editor, { headers: { cookie } })
+    expect(expired.headers.get('location')).toBe('/')
     expect(expired.headers.get('set-cookie')).toContain('Max-Age=0')
-    expect((await request(articles, { headers: { cookie: renewed } })).status).toBe(200)
+    expect((await request(editor, { headers: { cookie: renewed } })).status).toBe(200)
   })
 
   it.each([
@@ -153,11 +162,11 @@ describe('admin session', () => {
     }
   })
 
-  it('keeps drafts private without a valid, allowed session and clears stale cookies', async () => {
+  it('redirects to sign-in without an allowed session and protects the editor and writes', async () => {
     const shell = await request('/')
     const html = await shell.text()
     expect(html).toContain('src="/app.js"')
-    expect(html).not.toContain('/articles/')
+    expect(html).not.toContain('/til.js')
     const stale = await new SignJWT({})
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject('other@example.com')
@@ -169,8 +178,38 @@ describe('admin session', () => {
       const response = await request(session, { headers })
       expect(await response.json()).toEqual({ session: null })
       if (token) expect(response.headers.get('set-cookie')).toContain('Max-Age=0')
-      expect((await request(articles, { headers })).status).toBe(401)
+      const page = await request(editor, { headers })
+      expect(page.status).toBe(302)
+      expect(page.headers.get('location')).toBe('/')
+      expect(page.headers.get('cache-control')).toBe('private, no-store')
+      expect((await request('/til.js', { headers })).status).toBe(401)
+      for (const action of ['createTil', 'uploadImage', 'linkTitle']) {
+        const write = await request('/api/til', {
+          method: 'POST',
+          headers: { ...headers, origin },
+          body: JSON.stringify({ action }),
+        })
+        expect(write.status).toBe(401)
+        expect(write.headers.get('cache-control')).toBe('private, no-store')
+      }
     }
+  })
+
+  it('requires same-origin writes and limits local creation to a preview', async () => {
+    const cookie = (await login()).headers.get('set-cookie')?.split(';')[0] ?? ''
+    const post = (body: unknown, from = origin) =>
+      request('/api/til', {
+        method: 'POST',
+        headers: { cookie, origin: from, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    const note = { action: 'createTil', markdown: 'A new note.' }
+    expect((await post(note, 'https://til.cottongeeks.com')).status).toBe(400)
+    expect((await post({ action: 'editTil' })).status).toBe(400)
+    expect((await post({ action: 'uploadImage', id: '../file', size: 15 })).status).toBe(400)
+    const preview = await post(note)
+    expect(preview.headers.get('cache-control')).toBe('private, no-store')
+    expect(await preview.text()).toContain('content/til/')
   })
 
   it('answers 404, never cached, for any other path', async () => {

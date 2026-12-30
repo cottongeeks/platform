@@ -1,6 +1,6 @@
 # Cottongeeks
 
-[Cottongeeks](https://www.cottongeeks.com) is Deepak Jois’s software consultancy. This repository contains the main website, a collection of short notes, and the private app that lists articles and drafts.
+[Cottongeeks](https://www.cottongeeks.com) is Deepak Jois’s software consultancy. This repository contains the main website, a collection of short notes, and the private app for writing notes.
 
 ## What to read
 
@@ -13,4 +13,10 @@ Both public sites start with Markdown. The [main website](apps/website/) keeps i
 
 The sites share a [Markdown renderer](packages/content/src/markdown.ts) for math, heading links, and embedded previews, and a [design package](packages/design/) for typography and layout. Articles can also include interactive examples that run in the browser.
 
-Astro builds each public site into static pages. CloudFront serves each site from its own private S3 bucket. The [admin app](apps/admin/) runs separately on AWS Lambda and reads a snapshot of the same articles. The [infrastructure code](infra/) defines all three sites using AWS CDK.
+Astro builds each public site into static pages. CloudFront serves each site from its own private S3 bucket. The [admin app](apps/admin/) runs separately on AWS Lambda and delegates publishing to a [private backend](services/backend/). The [infrastructure code](infra/) defines all three sites using AWS CDK.
+
+## Create a TIL
+
+Sign in at [admin](https://admin.cottongeeks.com/) and follow **New TIL**. Paste a URL over selected text to link it. Paste on an empty line to quote text or preview a supported embed. Shift-paste skips the smart rules. Use the paperclip beside **Save**, drop images or paste them. Move the cursor onto an image to edit its alt text. Reloading discards the draft and its attachments.
+
+**Save** submits a pull request with the UTC timestamp and images. The bot requests auto-merge after CI passes, then the usual `main` workflow deploys the TIL. If another note took that UTC minute, submit again next minute. Check GitHub before retrying an interrupted request.

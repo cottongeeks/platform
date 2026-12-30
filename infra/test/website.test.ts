@@ -51,7 +51,7 @@ await test('TIL serves its own bucket without the apex or admin origin', () => {
 })
 
 await test('admin sends every path to its private, uncached Web Function', () => {
-  admin.resourceCountIs('AWS::S3::Bucket', 0)
+  admin.resourceCountIs('AWS::S3::Bucket', 1)
   admin.resourceCountIs('AWS::SecretsManager::Secret', 0)
   admin.hasResourceProperties('AWS::Route53::RecordSet', {
     Name: 'admin.cottongeeks.com.',
@@ -71,6 +71,8 @@ await test('admin sends every path to its private, uncached Web Function', () =>
         ADMIN_SESSION_SECRET: Match.absent(),
         ADMIN_SESSION_SECRET_PARAMETER: '/cottongeeks/admin/session-secret',
         ADMIN_AGENT_TOKEN_SHA256_PARAMETER: '/cottongeeks/admin/agent-api-token-sha256',
+        BACKEND_FUNCTION: Match.anyValue(),
+        BACKEND_SECRET: Match.absent(),
       },
     },
   })
@@ -187,10 +189,28 @@ await test('the viewer redirects the apex before trimming slashes and rewrites o
   assert.equal(route('til.cottongeeks.com', '/archive/2025-02').uri, '/archive/2025-02.html')
 })
 
-await test('the site stacks create only the admin runtime role', () => {
+await test('only the private backend reads staged uploads and GitHub credentials', () => {
+  admin.resourceCountIs('AWS::Lambda::Url', 0)
+  admin.hasResourceProperties('AWS::Lambda::Function', {
+    Code: { S3Key: 'backend.zip', S3ObjectVersion: { Ref: 'BackendCodeVersion' } },
+    Environment: {
+      Variables: { BACKEND_SECRET: 'CottongeeksBackend', UPLOAD_BUCKET: Match.anyValue() },
+    },
+  })
+  admin.hasResourceProperties('AWS::S3::Bucket', {
+    LifecycleConfiguration: { Rules: [{ ExpirationInDays: 1, Status: 'Enabled' }] },
+    PublicAccessBlockConfiguration: { BlockPublicPolicy: true, BlockPublicAcls: true },
+    CorsConfiguration: {
+      CorsRules: [{ AllowedMethods: ['PUT'], AllowedOrigins: ['https://admin.cottongeeks.com'] }],
+    },
+  })
+  admin.hasResourceProperties('AWS::IAM::Policy', {
+    Roles: [{ Ref: Match.stringLikeRegexp('^AdminServiceRole') }],
+    PolicyDocument: { Statement: [{ Action: 'lambda:InvokeFunction' }] },
+  })
   til.resourceCountIs('AWS::IAM::Role', 0)
   template.resourceCountIs('AWS::IAM::Role', 0)
-  admin.resourceCountIs('AWS::IAM::Role', 1)
+  admin.resourceCountIs('AWS::IAM::Role', 2)
   admin.hasResourceProperties('AWS::IAM::Role', {
     AssumeRolePolicyDocument: {
       Statement: [{ Action: 'sts:AssumeRole', Principal: { Service: 'lambda.amazonaws.com' } }],

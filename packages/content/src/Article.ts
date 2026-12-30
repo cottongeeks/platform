@@ -1,7 +1,6 @@
 import { DateTime, Schema } from 'effect'
 
-// Frontmatter of one article. The content collection, the article pages, the
-// RSS feed and the admin all read articles through this schema.
+// Shared by the article collection, pages and RSS feed.
 export const ArticleFrontmatter = Schema.Struct({
   title: Schema.String,
   // The URL segment after the date, such as `fun-with-uv-and-pep-723`.
@@ -17,7 +16,6 @@ export type ArticleFrontmatter = typeof ArticleFrontmatter.Type
 // The UTC calendar day keeps URLs and labels the same on every machine.
 const utc = (date: Date) => DateTime.fromDateUnsafe(date)
 
-// Admin runs on a different origin from the public article pages.
 export const websiteOrigin = 'https://www.cottongeeks.com'
 
 // `/articles/2025-06-24-fun-with-uv-and-pep-723`.

@@ -29,7 +29,7 @@ if [[ -n $site ]]; then
 fi
 
 admin_digest=$(shasum -a 256 cdk.out/Cottongeeks{AdminCode,Admin}.template.json \
-  ../apps/admin/dist/admin.zip | shasum -a 256 | cut -d' ' -f1)
+  ../apps/admin/dist/admin.zip ../services/backend/dist/backend.zip | shasum -a 256 | cut -d' ' -f1)
 if [[ ${1:-} != --admin ]]; then
   production_digest=$(static_digest CottongeeksProduction)
   til_digest=$(static_digest CottongeeksTil)
@@ -67,14 +67,20 @@ fi
 deploy CottongeeksAdminCode
 bucket=$(aws cloudformation describe-stacks --stack-name CottongeeksAdminCode \
   --query 'Stacks[0].Outputs[?OutputKey==`BucketName`].OutputValue | [0]' --output text)
-version=$(aws s3api put-object --bucket "$bucket" --key admin.zip --body ../apps/admin/dist/admin.zip \
-  --query VersionId --output text)
-if [[ -z "$version" || "$version" == None || "$version" == null ]]; then
-  echo 'S3 did not return an admin package version. Check bucket versioning.' >&2
-  exit 1
-fi
+upload() {
+  local version
+  version=$(aws s3api put-object --bucket "$bucket" --key "${1##*/}" --body "$1" \
+    --query VersionId --output text) || return 1
+  if [[ -z "$version" || "$version" == None || "$version" == null ]]; then
+    echo "Missing S3 version for $1. Check bucket versioning." >&2
+    return 1
+  fi
+  echo "$version"
+}
+version=$(upload ../apps/admin/dist/admin.zip)
+backend=$(upload ../services/backend/dist/backend.zip)
 if [[ ${1:-} == --admin ]]; then
   exec cdk deploy --app cdk.out CottongeeksAdmin --exclusively --require-approval never \
-    --parameters "AdminCodeVersion=$version" --parameters "DeploymentHash=$admin_digest"
+    --parameters "AdminCodeVersion=$version" --parameters "BackendCodeVersion=$backend" --parameters "DeploymentHash=$admin_digest"
 fi
-deploy CottongeeksAdmin --parameter-overrides "AdminCodeVersion=$version" "DeploymentHash=$admin_digest"
+deploy CottongeeksAdmin --parameter-overrides "AdminCodeVersion=$version" "BackendCodeVersion=$backend" "DeploymentHash=$admin_digest"

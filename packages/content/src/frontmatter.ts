@@ -1,7 +1,6 @@
 import type { DocumentOptions, ParseOptions, SchemaOptions } from 'yaml'
 
-// Frontmatter read the way Astro reads it, for the code that reads articles
-// without Astro: the admin and the content mapper.
+// The content mapper reads frontmatter the way Astro does.
 
 // Astro's YAML frontmatter: a `---` fence at the top of the file, after an
 // optional BOM or blank lines, up to the next `---`. Group 1 is the YAML.

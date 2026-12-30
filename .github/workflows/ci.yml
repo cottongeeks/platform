@@ -56,6 +56,7 @@ jobs:
             infra/cdk.out/CottongeeksProduction.template.json
             infra/cdk.out/CottongeeksTil.template.json
             apps/admin/dist/admin.zip
+            services/backend/dist/backend.zip
           if-no-files-found: error
           retention-days: 1
 
