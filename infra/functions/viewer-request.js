@@ -25,11 +25,7 @@ function handler(event) {
     return {
       statusCode: 301,
       statusDescription: 'Moved Permanently',
-      headers: {
-        location: {
-          value: host === 'beta.cottongeeks.com' ? 'https://beta.cottongeeks.com' + path : path,
-        },
-      },
+      headers: { location: { value: path } },
     }
   }
 

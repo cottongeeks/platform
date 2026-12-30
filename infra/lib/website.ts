@@ -9,23 +9,18 @@ import { CloudFrontTarget } from 'aws-cdk-lib/aws-route53-targets'
 import * as s3 from 'aws-cdk-lib/aws-s3'
 import type { Construct } from 'constructs'
 
-// Separate buckets, certificates and publishing roles for the two sites.
+// The static site and its GitHub Actions publisher.
 export class Website extends Stack {
-  constructor(
-    scope: Construct,
-    id: string,
-    { stage, ...props }: StackProps & { stage: 'beta' | 'production' },
-  ) {
+  constructor(scope: Construct, id: string, props: StackProps) {
     super(scope, id, props)
-    const production = stage === 'production'
     const zone = dns.HostedZone.fromHostedZoneAttributes(this, 'Zone', {
       zoneName: 'cottongeeks.com',
       hostedZoneId: 'Z07496652FG4K4CSB6N7M',
     })
-    const host = `${production ? 'www' : 'beta'}.${zone.zoneName}`
+    const host = `www.${zone.zoneName}`
     const certificate = new acm.Certificate(this, 'Certificate', {
       domainName: host,
-      subjectAlternativeNames: production ? [zone.zoneName] : undefined,
+      subjectAlternativeNames: [zone.zoneName],
       validation: acm.CertificateValidation.fromDns(zone),
     })
     const bucket = new s3.Bucket(this, 'Site', {
@@ -41,7 +36,7 @@ export class Website extends Stack {
       }),
     })
     const distribution = new cf.Distribution(this, 'Website', {
-      domainNames: production ? [host, zone.zoneName] : [host],
+      domainNames: [host, zone.zoneName],
       certificate,
       minimumProtocolVersion: cf.SecurityPolicyProtocol.TLS_V1_2_2021,
       defaultRootObject: 'index.html',
@@ -52,20 +47,13 @@ export class Website extends Stack {
         functionAssociations: [
           { eventType: cf.FunctionEventType.VIEWER_REQUEST, function: routes },
         ],
-        cachePolicy: new cf.CachePolicy(this, production ? 'ProductionCache' : 'BetaCache', {
-          minTtl: Duration.seconds(production ? 1 : 0),
-          defaultTtl: Duration.minutes(production ? 5 : 1),
+        cachePolicy: new cf.CachePolicy(this, 'ProductionCache', {
+          minTtl: Duration.seconds(1),
+          defaultTtl: Duration.minutes(5),
           maxTtl: Duration.minutes(5),
           enableAcceptEncodingGzip: true,
           enableAcceptEncodingBrotli: true,
         }),
-        responseHeadersPolicy: production
-          ? undefined
-          : new cf.ResponseHeadersPolicy(this, 'NoIndex', {
-              customHeadersBehavior: {
-                customHeaders: [{ header: 'X-Robots-Tag', value: 'noindex', override: true }],
-              },
-            }),
       },
       // A private S3 origin returns 403 for missing objects without ListBucket.
       errorResponses: [403, 404].map(httpStatus => ({
@@ -75,20 +63,12 @@ export class Website extends Stack {
         ttl: Duration.seconds(5),
       })),
     })
-    const alias = {
-      zone,
-      recordName: host,
-      target: dns.RecordTarget.fromAlias(new CloudFrontTarget(distribution)),
-    }
-    const siteRecord = new dns.ARecord(this, 'IPv4', alias)
-    if (production) {
-      const apex = new dns.ARecord(this, 'Apex', { zone, target: alias.target })
-      // Retain the imported live records if the stack is removed.
-      siteRecord.applyRemovalPolicy(RemovalPolicy.RETAIN)
-      apex.applyRemovalPolicy(RemovalPolicy.RETAIN)
-    } else {
-      new dns.AaaaRecord(this, 'IPv6', alias)
-    }
+    const target = dns.RecordTarget.fromAlias(new CloudFrontTarget(distribution))
+    const siteRecord = new dns.ARecord(this, 'IPv4', { zone, recordName: host, target })
+    const apex = new dns.ARecord(this, 'Apex', { zone, target })
+    // Retain the imported live records if the stack is removed.
+    siteRecord.applyRemovalPolicy(RemovalPolicy.RETAIN)
+    apex.applyRemovalPolicy(RemovalPolicy.RETAIN)
 
     // GitHub's immutable subject includes both owner and repository IDs.
     const issuer = 'token.actions.githubusercontent.com'
@@ -113,9 +93,7 @@ export class Website extends Stack {
         resources: [bucket.arnForObjects('*')],
       }),
     )
-    new CfnOutput(this, production ? 'ProductionBucket' : 'BetaBucket', {
-      value: bucket.bucketName,
-    })
+    new CfnOutput(this, 'ProductionBucket', { value: bucket.bucketName })
     new CfnOutput(this, 'PublisherArn', { value: publisher.roleArn })
     new CfnOutput(this, 'DistributionId', { value: distribution.distributionId })
   }

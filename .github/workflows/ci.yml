@@ -39,12 +39,7 @@ jobs:
         run: npm test
 
       - name: Build production
-        run: npm run build -w apps/website -- --outDir dist/production
-
-      - name: Build beta
-        env:
-          SITE_URL: https://beta.cottongeeks.com
-        run: npm run build -w apps/website -- --outDir dist/beta
+        run: npm run build
 
       - name: Synthesize CloudFormation
         run: npm run synth
@@ -60,15 +55,11 @@ jobs:
   deploy:
     needs: checks
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    strategy:
-      matrix:
-        site: [beta, production]
     runs-on: ubuntu-latest
     permissions:
       id-token: write
     env:
-      BUCKET: ${{ vars[format('{0}_BUCKET', matrix.site)] }}
-      SITE: dist/${{ matrix.site }}
+      BUCKET: ${{ vars.PRODUCTION_BUCKET }}
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -77,12 +68,12 @@ jobs:
 
       - uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: ${{ vars[format('{0}_ROLE_ARN', matrix.site)] }}
+          role-to-assume: ${{ vars.PRODUCTION_ROLE_ARN }}
           aws-region: us-east-1
 
       # Cached pages still point to their original hashed assets.
       - name: Upload assets before publishing pages
-        run: aws s3 sync "$SITE/_astro/" "s3://$BUCKET/_astro/"
+        run: aws s3 sync dist/_astro/ "s3://$BUCKET/_astro/"
 
       - name: Publish pages and remove obsolete pages
-        run: aws s3 sync "$SITE/" "s3://$BUCKET/" --exclude '_astro/*' --delete
+        run: aws s3 sync dist/ "s3://$BUCKET/" --exclude '_astro/*' --delete

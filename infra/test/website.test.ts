@@ -7,29 +7,13 @@ import { Template } from 'aws-cdk-lib/assertions'
 import { Website } from '../lib/website.ts'
 
 const template = Template.fromStack(
-  new Website(new App(), 'TestBeta', {
-    stage: 'beta',
+  new Website(new App(), 'TestProduction', {
     env: { region: 'us-east-1' },
     synthesizer: new BootstraplessSynthesizer(),
   }),
 )
 
-await test('beta stays private at the origin and out of search results', () => {
-  template.resourceCountIs('AWS::Route53::RecordSet', 2)
-  template.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
-    ResponseHeadersPolicyConfig: {
-      CustomHeadersConfig: { Items: [{ Header: 'X-Robots-Tag', Value: 'noindex' }] },
-    },
-  })
-  for (const Type of ['A', 'AAAA']) {
-    template.hasResourceProperties('AWS::Route53::RecordSet', {
-      Name: 'beta.cottongeeks.com.',
-      Type,
-    })
-  }
-  template.hasResourceProperties('AWS::CloudFront::Distribution', {
-    DistributionConfig: { Aliases: ['beta.cottongeeks.com'] },
-  })
+await test('the origin stays private', () => {
   template.hasResourceProperties('AWS::S3::Bucket', {
     PublicAccessBlockConfiguration: {
       BlockPublicAcls: true,
@@ -40,20 +24,14 @@ await test('beta stays private at the origin and out of search results', () => {
   })
 })
 
-await test('production serves both names with the five-minute cache and no beta headers', () => {
-  const production = Template.fromStack(
-    new Website(new App(), 'TestProduction', {
-      stage: 'production',
-      env: { region: 'us-east-1' },
-      synthesizer: new BootstraplessSynthesizer(),
-    }),
-  )
-  production.resourceCountIs('AWS::CloudFront::ResponseHeadersPolicy', 0)
-  production.hasResourceProperties('AWS::CloudFront::CachePolicy', {
+await test('production serves both names with the five-minute cache', () => {
+  template.resourceCountIs('AWS::CloudFront::ResponseHeadersPolicy', 0)
+  template.hasResourceProperties('AWS::CloudFront::CachePolicy', {
     CachePolicyConfig: { MinTTL: 1, DefaultTTL: 300, MaxTTL: 300 },
   })
-  production.hasResourceProperties('AWS::CloudFront::Distribution', {
+  template.hasResourceProperties('AWS::CloudFront::Distribution', {
     DistributionConfig: {
+      Enabled: true,
       Aliases: ['www.cottongeeks.com', 'cottongeeks.com'],
       DefaultCacheBehavior: {
         ViewerProtocolPolicy: 'redirect-to-https',
@@ -62,7 +40,7 @@ await test('production serves both names with the five-minute cache and no beta 
     },
   })
   for (const Name of ['www.cottongeeks.com.', 'cottongeeks.com.']) {
-    production.hasResourceProperties('AWS::Route53::RecordSet', { Name, Type: 'A' })
+    template.hasResourceProperties('AWS::Route53::RecordSet', { Name, Type: 'A' })
   }
 })
 
@@ -84,7 +62,6 @@ await test('the viewer redirects the apex before trimming slashes and rewrites o
     ['cottongeeks.com', '/articles/', 'https://www.cottongeeks.com/articles/'],
     [www, '/articles/', '/articles'],
     [www, '//example.org/', '/example.org'],
-    ['beta.cottongeeks.com', '/articles/', 'https://beta.cottongeeks.com/articles'],
   ] as const) {
     const response = route(host, path)
     assert.equal(response.statusCode, 301)

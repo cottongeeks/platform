@@ -6,7 +6,6 @@
     "typecheck": "tsc --noEmit",
     "synth": "cdk synth --quiet",
     "test": "node --test test/*.test.ts",
-    "deploy": "npm run typecheck && npm run synth && aws cloudformation deploy --region us-east-1 --stack-name CottongeeksBeta --template-file cdk.out/CottongeeksBeta.template.json --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset",
     "deploy:production": "npm run typecheck && npm run synth && aws cloudformation deploy --region us-east-1 --stack-name CottongeeksProduction --template-file cdk.out/CottongeeksProduction.template.json --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset"
   },
   "dependencies": {

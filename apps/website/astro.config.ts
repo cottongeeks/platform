@@ -5,7 +5,7 @@ import { markdownProcessor } from './src/markdown/processor'
 
 // https://astro.build/config
 export default defineConfig({
-  site: process.env.SITE_URL ?? 'https://www.cottongeeks.com',
+  site: 'https://www.cottongeeks.com',
   // Every page is written to HTML at build, for S3 behind CloudFront. Nothing
   // from Astro runs after the build; the admin is a separate Effect server.
   output: 'static',
