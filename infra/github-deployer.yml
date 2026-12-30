@@ -173,6 +173,7 @@ Resources:
                 Action:
                   - iam:CreateRole
                   - iam:GetRole
+                  - iam:GetRolePolicy
                   - iam:DeleteRole
                   - iam:ListRolePolicies
                   - iam:ListAttachedRolePolicies

@@ -166,7 +166,8 @@ export class Website extends Stack {
       environment: {
         NODE_ENV: 'production',
         BACKEND_FUNCTION: backend.functionName,
-        UPLOAD_ORIGIN: `https://${uploads.bucketRegionalDomainName}`,
+        // Use the bucket name so CI needn't read the private bucket's configuration.
+        UPLOAD_ORIGIN: `https://${uploads.bucketName}.s3.${this.region}.${this.urlSuffix}`,
         ADMIN_ORIGIN: `https://${host}`,
         ADMIN_SESSION_SECRET_PARAMETER: '/cottongeeks/admin/session-secret',
         ADMIN_AGENT_TOKEN_SHA256_PARAMETER: '/cottongeeks/admin/agent-api-token-sha256',
