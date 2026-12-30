@@ -20,7 +20,9 @@ Resources:
         Statement:
           - Effect: Allow
             Action: ssm:GetParameter
-            Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cottongeeks/admin/session-secret
+            Resource:
+              - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cottongeeks/admin/session-secret
+              - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cottongeeks/admin/agent-api-token-sha256
   Deployer:
     Type: AWS::IAM::Role
     Properties:

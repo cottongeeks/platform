@@ -1,16 +1,16 @@
 import { Effect, Layer, Queue, Schema, Stream } from 'effect'
 import { Command, Mount, UiSchema } from 'effect/ui'
 import { BrowserHost, Html } from 'effect/ui/html'
-import { ArticleRow, articlesUrl, clientId, Session, sessionUrl } from './contract.ts'
+import { ArticleRow, articlesUrl, clientId, Viewer, sessionUrl } from './contract.ts'
 
 // The email is only a Google login hint. Only the server can restore a session.
 const lastEmail = 'cg_admin_last_email'
-const SessionResponse = Schema.Struct({ session: Schema.NullOr(Session) })
+const SessionResponse = Schema.Struct({ session: Schema.NullOr(Viewer) })
 const Articles = Schema.Array(ArticleRow)
 const Message = UiSchema.TaggedEnum({
   GoogleReady: {},
   Credential: { credential: Schema.String },
-  SessionChanged: { session: Schema.NullOr(Session), signedOut: Schema.Boolean },
+  SessionChanged: { session: Schema.NullOr(Viewer), signedOut: Schema.Boolean },
   LoadedArticles: { articles: Articles },
   SignOut: {},
   Failed: { error: Schema.String },
@@ -136,7 +136,7 @@ const RequestSession = Command.make(
       const { session } = Schema.decodeUnknownSync(SessionResponse)(await response.json())
       if (method === 'POST' && !session) throw new Error('No session')
       try {
-        if (session) localStorage.setItem(lastEmail, session.email)
+        if (session && 'email' in session) localStorage.setItem(lastEmail, session.email)
         else if (method === 'DELETE') localStorage.removeItem(lastEmail)
       } catch {
         /* The HttpOnly cookie works even when storage is unavailable. */
@@ -175,7 +175,7 @@ const Admin = Html.component({
   name: 'Admin',
   props: Schema.Struct({}),
   model: Schema.Struct({
-    session: Schema.NullOr(Session),
+    session: Schema.NullOr(Viewer),
     articles: Schema.NullOr(Articles),
     pending: Schema.Literals(['checking', 'google', 'login', 'logout', 'idle']),
     signedOut: Schema.Boolean,
@@ -228,25 +228,29 @@ const Admin = Html.component({
       )
     return h.main.children(
       brand,
-      h.div.class('session').children(
-        session.picture
-          ? h.img
-              .attr('src', session.picture)
-              .attr('alt', '')
-              .attr('referrerpolicy', 'no-referrer')
-              .attr('width', '40')
-              .attr('height', '40')
-          : null,
-        h.div.children(
-          h.p(`Signed in as ${session.name ?? session.email}`),
-          session.name ? h.p(session.email) : null,
-        ),
-        h.button
-          .disabled(pending === 'logout')
-          .on('click', Message.SignOut())
-          .children('Sign out'),
-      ),
-      h.small('Your session lasts 30 days and renews as you use the site.'),
+      'agent' in session
+        ? h.div.class('session').children(h.p('Agent access · Read only'))
+        : h.div.class('session').children(
+            session.picture
+              ? h.img
+                  .attr('src', session.picture)
+                  .attr('alt', '')
+                  .attr('referrerpolicy', 'no-referrer')
+                  .attr('width', '40')
+                  .attr('height', '40')
+              : null,
+            h.div.children(
+              h.p(`Signed in as ${session.name ?? session.email}`),
+              session.name ? h.p(session.email) : null,
+            ),
+            h.button
+              .disabled(pending === 'logout')
+              .on('click', Message.SignOut())
+              .children('Sign out'),
+          ),
+      'agent' in session
+        ? null
+        : h.small('Your session lasts 30 days and renews as you use the site.'),
       warning,
       h.h1('Articles'),
       articles

@@ -50,7 +50,8 @@
 ### Google sign-in and sessions
 
 - For the [web client](apps/admin/src/contract.ts), register `http://localhost`, `http://localhost:3000` and `https://admin.cottongeeks.com` as JavaScript origins in [Google Cloud](https://console.cloud.google.com/auth/clients). For other origins, register the exact `ADMIN_ORIGIN` without a trailing slash. Use HTTPS outside localhost. Include the [AdminEmail accounts](apps/admin/src/session-token.ts) in the consent screen audience.
-- Verify the Google ID token from the button or One Tap at `POST /api/session`. Require a verified `AdminEmail` address. No redirect URI or client secret is needed. Check the signed HttpOnly cookie and allowlist on every session and article read.
+- Verify the Google ID token from the button or One Tap at `POST /api/session`. Require a verified `AdminEmail` address. No redirect URI or client secret is needed. Check the signed HttpOnly cookie and allowlist on every browser session and article read.
+- Only `GET /api/session` and `GET /api/articles` accept `X-Admin-Token` instead of a cookie. Use an origin-scoped proxy placeholder for `admin.cottongeeks.com`. Never issue an agent cookie. Generate a token as 32 random bytes encoded as lowercase hex. Store only the lowercase SHA-256 hex digest of that text (no newline) in the standard SSM `SecureString` `/cottongeeks/admin/agent-api-token-sha256`. Use `ADMIN_AGENT_TOKEN_SHA256` for local tests.
 - Renew the 30-day session on the first authenticated read after a day. Use the last email only as a login hint. On sign-out, clear the cookie and hint, disable automatic selection and skip One Tap until reload.
 - Keep responses `private, no-store`. Route all `admin.cottongeeks.com` paths directly to the IAM-protected Lambda Web Function without Astro rewrites. CloudFront must sign requests, disable caching and forward only the session cookie named in [server.ts](apps/admin/src/server.ts).
 

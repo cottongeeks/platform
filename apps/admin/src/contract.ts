@@ -10,6 +10,7 @@ export const Session = Schema.Struct({
   picture: Schema.NullOr(Schema.String),
 })
 export type Session = typeof Session.Type
+export const Viewer = Schema.Union([Session, Schema.Struct({ agent: Schema.Literal(true) })])
 export const ArticleRow = Schema.Struct({
   title: Schema.String,
   url: Schema.String,

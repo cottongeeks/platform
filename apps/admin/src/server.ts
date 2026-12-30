@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { articlePath, formatArticleDate, websiteOrigin } from '@cottongeeks/content'
 import { ByteSize, Config, Duration, Effect, Layer, Option, Schema } from 'effect'
@@ -7,9 +8,10 @@ import {
   HttpServerResponse as Response,
 } from 'effect/http'
 import { listArticles } from './articles.ts'
-import { articlesUrl, sessionUrl, type Session } from './contract.ts'
+import { articlesUrl, sessionUrl, type Session, type Viewer } from './contract.ts'
 import { page } from './page.ts'
 import {
+  agentTokenDigest,
   sessionKey,
   sessionLifetime,
   signSessionToken,
@@ -21,7 +23,8 @@ const origin = Config.String('ADMIN_ORIGIN').pipe(Config.withDefault('http://loc
 const noStore = Response.setHeader('Cache-Control', 'private, no-store')
 const unavailable = Response.empty({ status: 503 }).pipe(noStore)
 const badRequest = Response.empty({ status: 400 }).pipe(noStore)
-const sessionResponse = (session: Session | null) => Response.jsonUnsafe({ session }).pipe(noStore)
+const sessionResponse = (session: typeof Viewer.Type | null) =>
+  Response.jsonUnsafe({ session }).pipe(noStore)
 
 // CloudFront terminates TLS. Use the configured public origin rather than the Lambda socket.
 export const SESSION_COOKIE = 'cg_admin_session'
@@ -58,9 +61,29 @@ const Logout = HttpRouter.add('DELETE', sessionUrl, request =>
   }),
 )
 
-// Every private read checks the cookie itself. A missing session is normal for the
-// session probe, but never authorizes the article list.
+const articleResponse = Effect.gen(function* () {
+  return Response.jsonUnsafe(
+    (yield* listArticles).map(article => ({
+      title: article.title,
+      date: formatArticleDate(article.date),
+      url: websiteOrigin + articlePath(article),
+      draft: article.draft,
+    })),
+  ).pipe(noStore)
+})
+
+// An explicit agent header takes precedence over cookies and never creates a session.
 const readAdmin = Effect.fnUntraced(function* (request: Request.HttpServerRequest, probe: boolean) {
+  const supplied = request.headers['x-admin-token']
+  if (supplied !== undefined) {
+    const denied = Response.empty({ status: 401 }).pipe(noStore)
+    if (!/^[a-f0-9]{64}$/.test(supplied)) return denied
+    const expected = yield* agentTokenDigest
+    if (!expected) return unavailable
+    const bytes = Buffer.from(createHash('sha256').update(supplied).digest('hex'))
+    if (bytes.length !== expected.length || !timingSafeEqual(bytes, expected)) return denied
+    return probe ? sessionResponse({ agent: true }) : yield* articleResponse
+  }
   const key = yield* sessionKey
   if (!key) return unavailable
   const token = request.cookies[SESSION_COOKIE]
@@ -78,16 +101,7 @@ const readAdmin = Effect.fnUntraced(function* (request: Request.HttpServerReques
     return token ? clearCookie(response) : response
   }
   const { session, renew } = identity.value
-  const response = probe
-    ? sessionResponse(session)
-    : Response.jsonUnsafe(
-        (yield* listArticles).map(article => ({
-          title: article.title,
-          date: formatArticleDate(article.date),
-          url: websiteOrigin + articlePath(article),
-          draft: article.draft,
-        })),
-      ).pipe(noStore)
+  const response = probe ? sessionResponse(session) : yield* articleResponse
   return renew ? response.pipe(yield* issueCookie(key, session)) : response
 })
 

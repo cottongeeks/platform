@@ -70,6 +70,7 @@ await test('admin sends every path to its private, uncached Web Function', () =>
         ADMIN_ORIGIN: 'https://admin.cottongeeks.com',
         ADMIN_SESSION_SECRET: Match.absent(),
         ADMIN_SESSION_SECRET_PARAMETER: '/cottongeeks/admin/session-secret',
+        ADMIN_AGENT_TOKEN_SHA256_PARAMETER: '/cottongeeks/admin/agent-api-token-sha256',
       },
     },
   })
@@ -93,7 +94,7 @@ await test('admin sends every path to its private, uncached Web Function', () =>
   admin.hasResourceProperties('AWS::CloudFront::OriginRequestPolicy', {
     OriginRequestPolicyConfig: {
       CookiesConfig: { Cookies: ['cg_admin_session'] },
-      HeadersConfig: { Headers: ['Origin', 'Content-Type'] },
+      HeadersConfig: { Headers: ['Origin', 'Content-Type', 'X-Admin-Token'] },
     },
   })
   admin.hasResourceProperties('AWS::CloudFront::Distribution', {

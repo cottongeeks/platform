@@ -120,6 +120,7 @@ export class Website extends Stack {
         NODE_ENV: 'production',
         ADMIN_ORIGIN: `https://${host}`,
         ADMIN_SESSION_SECRET_PARAMETER: '/cottongeeks/admin/session-secret',
+        ADMIN_AGENT_TOKEN_SHA256_PARAMETER: '/cottongeeks/admin/agent-api-token-sha256',
       },
     })
     // Only the operator stack can change the permissions CI attaches to this role.
@@ -136,7 +137,11 @@ export class Website extends Stack {
     })
     const adminRequests = new cf.OriginRequestPolicy(this, 'AdminRequests', {
       cookieBehavior: cf.OriginRequestCookieBehavior.allowList('cg_admin_session'),
-      headerBehavior: cf.OriginRequestHeaderBehavior.allowList('Origin', 'Content-Type'),
+      headerBehavior: cf.OriginRequestHeaderBehavior.allowList(
+        'Origin',
+        'Content-Type',
+        'X-Admin-Token',
+      ),
     })
     const distribution = new cf.Distribution(this, 'Website', {
       ...config,

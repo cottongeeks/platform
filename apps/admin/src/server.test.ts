@@ -7,6 +7,8 @@ import { AdminRoutes, SESSION_COOKIE } from './server'
 
 const origin = 'https://admin.cottongeeks.com'
 const secret = 'a-session-secret-that-is-long-enough'
+const agentToken = 'ab'.repeat(32)
+const digest = '271a413bd339c5709fdceaec41f14f11e9fbfb5042d72d331c65f32b284cd09a'
 const gmail = 'deepak.jois@gmail.com'
 const workspace = 'debugjois@cottongeeks.com'
 const profile = { name: 'Admin', picture: 'https://lh3.googleusercontent.com/photo' }
@@ -19,6 +21,7 @@ const articles = '/api/articles'
 
 beforeAll(async () => {
   vi.stubEnv('ADMIN_SESSION_SECRET', secret)
+  vi.stubEnv('ADMIN_AGENT_TOKEN_SHA256', digest)
   vi.stubEnv('ADMIN_ORIGIN', origin)
   vi.stubEnv('DEV_ADMIN_BYPASS', 'false')
   // Substitute only Google's public keys. Verification still runs on signed ID tokens.
@@ -59,6 +62,29 @@ const login = async (claims = {}, signingKey = keys.privateKey) => {
 }
 
 describe('admin session', () => {
+  it('allows agent reads without issuing a cookie or accepting the token as a Google login', async () => {
+    const headers = { 'X-Admin-Token': agentToken, origin }
+    const probe = await request(session, { headers })
+    expect(await probe.json()).toEqual({ session: { agent: true } })
+    const list = await request(articles, { headers })
+    expect(await list.json()).toContainEqual(expect.objectContaining({ draft: true }))
+    const write = await request(session, { method: 'POST', headers, body: '{}' })
+    expect(write.status).toBe(400)
+    for (const response of [probe, list, write]) {
+      expect(response.headers.has('set-cookie')).toBe(false)
+      expect(response.headers.get('cache-control')).toBe('private, no-store')
+    }
+    expect((await request(articles)).status).toBe(401)
+  })
+
+  it('rejects incorrect agent headers even with a valid browser cookie', async () => {
+    const cookie = (await login()).headers.get('set-cookie')?.split(';')[0] ?? ''
+    for (const value of ['invalid', 'ac'.repeat(32), digest]) {
+      const headers = { cookie, 'X-Admin-Token': value }
+      expect((await request(articles, { headers })).status).toBe(401)
+    }
+  })
+
   it.each([gmail, workspace])('signs %s in, restores the profile and signs out', async email => {
     const response = await login({ email })
     expect(await response.json()).toEqual({ session: { email, ...profile } })
