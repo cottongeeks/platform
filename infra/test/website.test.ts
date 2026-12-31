@@ -72,7 +72,8 @@ await test('admin sends every path to its private, uncached Web Function', () =>
         ADMIN_SESSION_SECRET_PARAMETER: '/cottongeeks/admin/session-secret',
         ADMIN_AGENT_TOKEN_SHA256_PARAMETER: '/cottongeeks/admin/agent-api-token-sha256',
         BACKEND_FUNCTION: Match.anyValue(),
-        BACKEND_SECRET: Match.absent(),
+        GITHUB_PRIVATE_KEY_PARAMETER: Match.absent(),
+        LINKPREVIEW_API_KEY_PARAMETER: Match.absent(),
       },
     },
   })
@@ -194,9 +195,24 @@ await test('only the private backend reads staged uploads and GitHub credentials
   admin.hasResourceProperties('AWS::Lambda::Function', {
     Code: { S3Key: 'backend.zip', S3ObjectVersion: { Ref: 'BackendCodeVersion' } },
     Environment: {
-      Variables: { BACKEND_SECRET: 'CottongeeksBackend', UPLOAD_BUCKET: Match.anyValue() },
+      Variables: {
+        GITHUB_APP_ID: Match.stringLikeRegexp('^[1-9][0-9]*$'),
+        GITHUB_INSTALLATION_ID: Match.stringLikeRegexp('^[1-9][0-9]*$'),
+        GITHUB_PRIVATE_KEY_PARAMETER: '/cottongeeks/backend/github-private-key',
+        LINKPREVIEW_API_KEY_PARAMETER: '/cottongeeks/backend/linkpreview-api-key',
+        UPLOAD_BUCKET: Match.anyValue(),
+      },
     },
   })
+  admin.hasResourceProperties('AWS::IAM::Policy', {
+    Roles: [{ Ref: Match.stringLikeRegexp('^BackendServiceRole') }],
+    PolicyDocument: {
+      Statement: Match.arrayWith([
+        Match.objectLike({ Action: 'ssm:GetParameter', Effect: 'Allow' }),
+      ]),
+    },
+  })
+  assert.doesNotMatch(JSON.stringify(admin.toJSON()), /secretsmanager:/i)
   admin.hasResourceProperties('AWS::S3::Bucket', {
     LifecycleConfiguration: { Rules: [{ ExpirationInDays: 1, Status: 'Enabled' }] },
     PublicAccessBlockConfiguration: { BlockPublicPolicy: true, BlockPublicAcls: true },

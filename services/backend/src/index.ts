@@ -1,21 +1,25 @@
+import { createPrivateKey } from 'node:crypto'
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
-import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { createAppAuth } from '@octokit/auth-app'
 import { Octokit } from '@octokit/rest'
-import { Schema } from 'effect'
+import { Effect, Schema } from 'effect'
 import { BackendRequest, InvalidNote, type BackendResponse } from './contract.ts'
 import { publish } from './github.ts'
+import { cachedKey } from './parameter.ts'
 import { prepareTil } from './til.ts'
 
 const s3 = new S3Client({ requestChecksumCalculation: 'WHEN_REQUIRED' })
-const secrets = new SecretsManagerClient()
-const Credentials = Schema.Struct({
-  appId: Schema.NonEmptyString,
-  installationId: Schema.NonEmptyString,
-  privateKey: Schema.NonEmptyString,
-  linkPreviewKey: Schema.optionalKey(Schema.String),
+const githubKey = cachedKey('GITHUB_PRIVATE_KEY_PARAMETER', key => {
+  try {
+    return createPrivateKey(key).asymmetricKeyType === 'rsa' ? key : undefined
+  } catch {
+    return undefined
+  }
 })
+const previewKey = cachedKey('LINKPREVIEW_API_KEY_PARAMETER', key =>
+  /^[!-~]{32}$/.test(key) ? key : undefined,
+)
 const object = (id: string) => ({ Bucket: process.env.UPLOAD_BUCKET, Key: `til/${id}` })
 
 export async function handler(event: unknown): Promise<BackendResponse> {
@@ -31,16 +35,11 @@ export async function handler(event: unknown): Promise<BackendResponse> {
       }
     }
     const now = new Date()
-    const { SecretString } = await secrets.send(
-      new GetSecretValueCommand({ SecretId: process.env.BACKEND_SECRET }),
-    )
-    const { linkPreviewKey, ...auth } = Schema.decodeUnknownSync(
-      Schema.fromJsonString(Credentials),
-    )(SecretString)
     if (event.action === 'linkTitle') {
       const url = URL.parse(event.url)
-      if (!linkPreviewKey || !url || !['http:', 'https:'].includes(url.protocol))
-        return { title: '' }
+      if (!url || !['http:', 'https:'].includes(url.protocol)) return { title: '' }
+      const linkPreviewKey = await Effect.runPromise(previewKey)
+      if (!linkPreviewKey) return { error: 'Link previews are not configured.' }
       const response = await fetch(
         `https://api.linkpreview.net/?q=${encodeURIComponent(url.href)}`,
         {
@@ -48,10 +47,27 @@ export async function handler(event: unknown): Promise<BackendResponse> {
           signal: AbortSignal.timeout(5000),
         },
       )
-      return response.ok
-        ? Schema.decodeUnknownSync(Schema.Struct({ title: Schema.String }))(await response.json())
-        : { title: '' }
+      if (!response.ok) {
+        console.error('LinkPreview HTTP status', response.status)
+        return { error: 'Link preview unavailable.' }
+      }
+      return Schema.decodeUnknownSync(Schema.Struct({ title: Schema.String }))(
+        await response.json(),
+      )
     }
+    const { GITHUB_APP_ID: appId, GITHUB_INSTALLATION_ID: installationId } = process.env
+    if (
+      !appId ||
+      !installationId ||
+      !/^[1-9]\d*$/.test(appId) ||
+      !/^[1-9]\d*$/.test(installationId)
+    ) {
+      console.error('Missing or invalid GitHub App IDs')
+      return { error: 'TIL publishing is not configured.' }
+    }
+    const privateKey = await Effect.runPromise(githubKey)
+    if (!privateKey) return { error: 'TIL publishing is not configured.' }
+    const auth = { appId, installationId, privateKey }
     const note = await prepareTil(event.markdown, now, async id => {
       const { Body } = await s3.send(new GetObjectCommand(object(id)))
       if (!Body) throw new InvalidNote('Missing image. Attach it again.')
@@ -62,6 +78,7 @@ export async function handler(event: unknown): Promise<BackendResponse> {
     if (error instanceof InvalidNote) return { error: error.message }
     // SDK errors can include the request body or credentials.
     console.error(event.action, error instanceof Error ? error.name : 'Unknown error')
+    if (event.action === 'linkTitle') return { error: 'Link preview unavailable.' }
     return { error: 'Request failed. Check GitHub for an existing TIL before retrying.' }
   }
 }

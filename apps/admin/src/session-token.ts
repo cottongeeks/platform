@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm'
-import { Config, Effect, Exit, Option, Redacted, Schema } from 'effect'
+import { cachedKey } from '@cottongeeks/backend/parameter'
+import { Config, Effect, Option, Redacted, Schema } from 'effect'
 import { createRemoteJWKSet, jwtVerify, SignJWT, type JWTPayload } from 'jose'
 import { clientId, type Session } from './contract.ts'
 
@@ -34,30 +34,12 @@ export const verifyGoogle = (credential: string) =>
 const day = 86400
 export const sessionLifetime = 30 * day
 const developmentKey = import.meta.env.DEV ? randomBytes(32) : undefined
-const encodeKey = (secret: string) =>
+const encodeSessionKey = (secret: string) =>
   secret.length >= 32 ? new TextEncoder().encode(secret) : undefined
+const encodeDigest = (secret: string) =>
+  /^[a-f0-9]{64}$/.test(secret) ? new TextEncoder().encode(secret) : undefined
 
-// Share successful reads across requests in this process. Retry failures on the next request.
-const ssm = new SSMClient({})
-const cachedKey = (setting: string) => {
-  const readKey = Effect.gen(function* () {
-    const name = yield* Config.String(setting)
-    const result = yield* Effect.tryPromise(signal =>
-      ssm.send(new GetParameterCommand({ Name: name, WithDecryption: true }), {
-        abortSignal: signal,
-      }),
-    )
-    const key = encodeKey(result.Parameter?.Value?.trim() ?? '')
-    if (!key || result.Parameter?.Type !== 'SecureString')
-      return yield* Effect.fail('Invalid admin credential')
-    return key
-  })
-  return Effect.runSync(
-    Effect.cachedWithTTL(readKey, exit => (Exit.isSuccess(exit) ? '60 seconds' : 0)),
-  ).pipe(Effect.catch(() => Effect.logError(`${setting} unavailable`).pipe(Effect.as(undefined))))
-}
-
-const localKey = (setting: string, fallback?: Uint8Array) =>
+const localKey = (setting: string, encodeKey: typeof encodeSessionKey, fallback?: Uint8Array) =>
   Effect.gen(function* () {
     const secret = Redacted.value(
       yield* Config.Redacted(setting).pipe(Config.withDefault(Redacted.make(''))),
@@ -65,11 +47,11 @@ const localKey = (setting: string, fallback?: Uint8Array) =>
     return secret ? encodeKey(secret) : fallback
   })
 export const sessionKey = import.meta.env.DEV
-  ? localKey('ADMIN_SESSION_SECRET', developmentKey)
-  : cachedKey('ADMIN_SESSION_SECRET_PARAMETER')
+  ? localKey('ADMIN_SESSION_SECRET', encodeSessionKey, developmentKey)
+  : cachedKey('ADMIN_SESSION_SECRET_PARAMETER', encodeSessionKey)
 export const agentTokenDigest = import.meta.env.DEV
-  ? localKey('ADMIN_AGENT_TOKEN_SHA256')
-  : cachedKey('ADMIN_AGENT_TOKEN_SHA256_PARAMETER')
+  ? localKey('ADMIN_AGENT_TOKEN_SHA256', encodeDigest)
+  : cachedKey('ADMIN_AGENT_TOKEN_SHA256_PARAMETER', encodeDigest)
 
 export const signSessionToken = (key: Uint8Array, { email, name, picture }: Session) =>
   new SignJWT({ name, picture })

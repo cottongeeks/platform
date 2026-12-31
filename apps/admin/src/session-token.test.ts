@@ -30,6 +30,7 @@ it('refreshes the production key after 60 seconds and retries failed refreshes i
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.stubEnv('DEV', false)
   vi.stubEnv('ADMIN_SESSION_SECRET_PARAMETER', '/test/key')
+  vi.stubEnv('ADMIN_AGENT_TOKEN_SHA256_PARAMETER', '/test/digest')
   vi.resetModules()
   // Select the promise overload rather than the SDK's callback overload.
   const client: { send(command: GetParameterCommand): Promise<GetParameterCommandOutput> } =
@@ -45,7 +46,7 @@ it('refreshes the production key after 60 seconds and retries failed refreshes i
     .mockResolvedValueOnce(parameter('too short'))
     .mockResolvedValue(parameter('b'.repeat(32)))
   try {
-    const { sessionKey } = await import('./session-token')
+    const { sessionKey, agentTokenDigest } = await import('./session-token')
     const read = async () => new TextDecoder().decode(await Effect.runPromise(sessionKey))
     expect(await read()).toBe('a'.repeat(32))
     vi.advanceTimersByTime(59_999)
@@ -54,6 +55,11 @@ it('refreshes the production key after 60 seconds and retries failed refreshes i
     expect(await Effect.runPromise(sessionKey)).toBeUndefined()
     expect(await Effect.runPromise(sessionKey)).toBeUndefined()
     expect(await read()).toBe('b'.repeat(32))
+    send
+      .mockResolvedValueOnce(parameter('z'.repeat(64)))
+      .mockResolvedValueOnce(parameter('c'.repeat(64)))
+    expect(await Effect.runPromise(agentTokenDigest)).toBeUndefined()
+    expect(new TextDecoder().decode(await Effect.runPromise(agentTokenDigest))).toBe('c'.repeat(64))
   } finally {
     send.mockRestore()
     vi.useRealTimers()

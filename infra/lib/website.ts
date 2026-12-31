@@ -121,6 +121,8 @@ export class Website extends Stack {
         },
       ],
     })
+    const githubKey = '/cottongeeks/backend/github-private-key'
+    const previewKey = '/cottongeeks/backend/linkpreview-api-key'
     const backend = new lambda.Function(this, 'Backend', {
       runtime: lambda.Runtime.NODEJS_24_X,
       handler: 'index.handler',
@@ -132,7 +134,13 @@ export class Website extends Stack {
       timeout: Duration.seconds(90),
       // This account caps Lambda memory at 3008 MiB.
       memorySize: 3008,
-      environment: { UPLOAD_BUCKET: uploads.bucketName, BACKEND_SECRET: 'CottongeeksBackend' },
+      environment: {
+        UPLOAD_BUCKET: uploads.bucketName,
+        GITHUB_APP_ID: '6473317',
+        GITHUB_INSTALLATION_ID: '199611854',
+        GITHUB_PRIVATE_KEY_PARAMETER: githubKey,
+        LINKPREVIEW_API_KEY_PARAMETER: previewKey,
+      },
     })
     backend.addToRolePolicy(
       new iam.PolicyStatement({
@@ -140,17 +148,13 @@ export class Website extends Stack {
         resources: [uploads.arnForObjects('til/*')],
       }),
     )
-    // The operator provisions the GitHub App key separately. Neither CI nor
-    // the web function needs the secret value in its environment.
+    // Only the private backend can read these operator-provisioned keys.
     backend.addToRolePolicy(
       new iam.PolicyStatement({
-        actions: ['secretsmanager:GetSecretValue'],
-        resources: [
-          this.formatArn({
-            service: 'secretsmanager',
-            resource: 'secret:CottongeeksBackend-??????',
-          }),
-        ],
+        actions: ['ssm:GetParameter'],
+        resources: [githubKey, previewKey].map(name =>
+          this.formatArn({ service: 'ssm', resource: `parameter${name}` }),
+        ),
       }),
     )
     const admin = new lambda.WebFunction(this, 'Admin', {
