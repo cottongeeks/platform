@@ -7,6 +7,41 @@ import { embedTarget, parseHttpUrl, type EmbedTarget } from './pasteRules'
 
 type Target = EmbedTarget | { kind: 'image'; name: string }
 
+interface TwitterWidgets {
+  createTweet: (
+    id: string,
+    box: HTMLElement,
+    options: { theme: 'dark'; dnt: true },
+  ) => Promise<HTMLElement | undefined>
+}
+
+// All posts share the first script load, including posts pasted while it is pending.
+let widgets: Promise<TwitterWidgets | undefined> | undefined
+async function renderPost(id: string, box: HTMLElement) {
+  const link = box.appendChild(document.createElement('a'))
+  link.href = `https://x.com/i/web/status/${id}`
+  link.target = '_blank'
+  link.textContent = 'View post on X'
+  widgets ??= new Promise(resolve => {
+    const script = document.createElement('script')
+    script.src = 'https://platform.twitter.com/widgets.js'
+    script.onload = () => {
+      const { twttr } = window as Window & { twttr?: { widgets: TwitterWidgets } }
+      resolve(twttr?.widgets)
+    }
+    script.onerror = () => resolve(undefined)
+    document.head.append(script)
+  })
+  const api = await widgets
+  // CodeMirror may have removed the preview while the script loaded.
+  if (!api || !box.isConnected) return
+  try {
+    if (await api.createTweet(id, box, { theme: 'dark', dnt: true })) link.remove()
+  } catch {
+    // Keep the link when X cannot render the post.
+  }
+}
+
 function render(target: Target, box: HTMLElement, state: EditorState) {
   switch (target.kind) {
     case 'image': {
@@ -39,12 +74,8 @@ function render(target: Target, box: HTMLElement, state: EditorState) {
       if (target.kind === 'youtube' && target.vertical) frame.className = 'is-vertical'
       return
     }
-    case 'x': {
-      // Keep third-party scripts out of the authenticated admin document.
-      const frame = box.appendChild(document.createElement('iframe'))
-      frame.title = 'X post'
-      frame.src = `https://platform.twitter.com/embed/Tweet.html?id=${target.id}&theme=dark&dnt=true`
-    }
+    case 'x':
+      void renderPost(target.id, box)
   }
 }
 
