@@ -3,10 +3,23 @@ import { syntaxTree } from '@codemirror/language'
 import { Prec, StateField, type EditorState, type Range } from '@codemirror/state'
 import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '@codemirror/view'
 import { bareUrl } from '@cottongeeks/content/embeds/bare-url'
+import { Option, Schema } from 'effect'
 import { images } from './images'
 import { embedTarget, parseHttpUrl, type EmbedTarget } from './pasteRules'
 
 type Target = EmbedTarget | { kind: 'image'; name: string }
+
+// Use only the height from Instagram's frame, without running embed.js in admin.
+const instagramSize = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      type: Schema.Literal('MEASURE'),
+      details: Schema.Struct({
+        height: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10000 })),
+      }),
+    }),
+  ),
+)
 
 interface TwitterWidgets {
   createTweet: (
@@ -51,13 +64,35 @@ function render(target: Target, box: HTMLElement, state: EditorState) {
       const image = box.appendChild(document.createElement('img'))
       image.alt = 'Attached image'
       image.src = URL.createObjectURL(file)
-      return
+      return () => URL.revokeObjectURL(image.src)
     }
     case 'github': {
       const image = box.appendChild(document.createElement('img'))
       image.alt = target.repo
       image.src = `https://opengraph.githubassets.com/1/${target.repo}`
       return
+    }
+    case 'instagram': {
+      const link = box.appendChild(document.createElement('a'))
+      link.href = target.permalink
+      link.target = '_blank'
+      link.textContent = 'View post on Instagram'
+      const frame = box.appendChild(document.createElement('iframe'))
+      frame.title = 'Instagram post'
+      frame.height = '0'
+      frame.allowFullscreen = true
+      frame.referrerPolicy = 'no-referrer'
+      frame.src = `${target.permalink}embed/captioned/?cr=1&v=14`
+      const resize = (event: MessageEvent) => {
+        if (event.origin !== 'https://www.instagram.com' || event.source !== frame.contentWindow)
+          return
+        const size = instagramSize(event.data)
+        if (Option.isNone(size)) return
+        frame.height = String(size.value.details.height)
+        link.remove()
+      }
+      window.addEventListener('message', resize)
+      return () => window.removeEventListener('message', resize)
     }
     case 'playlist':
     case 'youtube': {
@@ -80,7 +115,7 @@ function render(target: Target, box: HTMLElement, state: EditorState) {
   }
 }
 
-type EmbedElement = HTMLDivElement & { observer?: ResizeObserver }
+type EmbedElement = HTMLDivElement & { cleanup?: () => void }
 
 class EmbedWidget extends WidgetType {
   readonly target: Target
@@ -101,20 +136,22 @@ class EmbedWidget extends WidgetType {
     outer.className = `cm-embed is-${this.target.kind}`
     const box = outer.appendChild(document.createElement('div'))
     // Rounds the embed up to whole rows, so the text below stays on the grid.
-    outer.observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver(() => {
       const row = parseFloat(getComputedStyle(outer).lineHeight)
       outer.style.height = `${Math.ceil(box.offsetHeight / row) * row}px`
       view.requestMeasure()
     })
-    outer.observer.observe(box)
-    render(this.target, box, view.state)
+    observer.observe(box)
+    const dispose = render(this.target, box, view.state)
+    outer.cleanup = () => {
+      observer.disconnect()
+      dispose?.()
+    }
     return outer
   }
 
   override destroy(outer: EmbedElement) {
-    outer.observer?.disconnect()
-    const image = outer.querySelector('img')
-    if (image?.src.startsWith('blob:')) URL.revokeObjectURL(image.src)
+    outer.cleanup?.()
   }
 
   // Clicking the embed puts the cursor on its line, which shows the Markdown.

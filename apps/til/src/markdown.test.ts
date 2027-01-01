@@ -6,6 +6,7 @@ const renderer = await markdownConfig().processor.createRenderer({ syntaxHighlig
 
 it.each([
   ['https://x.com/example/status/123', 'twitter-tweet'],
+  ['https://www.instagram.com/p/DUk0SS4k_U6/', 'instagram-media'],
   ['https://youtu.be/AE4wxt70aUM?t=90', 'youtube.com/embed/AE4wxt70aUM?start=90'],
   ['https://www.youtube.com/playlist?list=PL_a-12', 'youtube.com/embed/videoseries?list=PL_a-12'],
   ['https://github.com/example/project', 'opengraph.githubassets.com/1/example/project'],
@@ -25,6 +26,30 @@ it.each([
   expect(content).toContain('My <strong>notes</strong>.')
   expect(content).not.toContain(preview)
   expect(content).not.toContain('<script')
+})
+
+it.each([
+  ['https://www.instagram.com/hobonichi_global/p/DUk0SS4k_U6/?img_index=2', 'p/DUk0SS4k_U6'],
+  ['https://instagram.com/reel/Ab-c_D?igsh=share_', 'reel/Ab-c_D'],
+])('embeds the captioned Instagram permalink while preserving %s', async (url, path) => {
+  const { code } = await renderer.render(url)
+  expect(code).toContain(`<a href="${url}">${url}</a>`)
+  expect(code).toContain(`data-instgrm-permalink="https://www.instagram.com/${path}/"`)
+  expect(code).toContain('data-instgrm-captioned')
+  expect(code).toContain('https://www.instagram.com/embed.js')
+})
+
+it('leaves profiles, stories, malformed posts and lookalike hosts as links', async () => {
+  const { code } = await renderer.render(
+    [
+      'https://instagram.com/example/',
+      'https://instagram.com/stories/example/123/',
+      'https://instagram.com/p/abc/extra/',
+      'https://notinstagram.com/p/DUk0SS4k_U6/',
+    ].join('\n\n'),
+  )
+  expect(code).not.toContain('instagram-media')
+  expect(code).not.toContain('<script')
 })
 
 it('keeps trailing punctuation in a provider URL alone in its paragraph', async () => {

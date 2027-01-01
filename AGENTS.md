@@ -32,7 +32,7 @@
 ### Shared Markdown
 
 - Register shared Sätteri plugins in [packages/content/src/markdown.ts](packages/content/src/markdown.ts) and article-only plugins in [apps/website/src/markdown/processor.ts](apps/website/src/markdown/processor.ts). Add providers with `defineEmbed` in `packages/content/src/embeds/`. Render previews without fetching at build time.
-- Only a bare URL or labeled link alone in a top-level paragraph gets source styling. Keep the original link above previews for X posts, YouTube videos or playlists, and GitHub repositories. Leave links in prose, quotes and lists inline.
+- Only a bare URL or labeled link alone in a top-level paragraph gets source styling. Keep the original link above previews for Instagram posts and Reels, X posts, YouTube videos or playlists, and GitHub repositories. Leave links in prose, quotes and lists inline.
 - Run `npm run fmt` before committing Markdown. Keep embedded language formatting off for examples and YAML frontmatter.
 
 ### Interactive articles (`apps/website/`)

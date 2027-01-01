@@ -8,7 +8,7 @@ export const editorPage = (readOnly: boolean) =>
       "style-src 'unsafe-inline'",
       "script-src 'self' https://platform.twitter.com/widgets.js https://platform.twitter.com/js/",
       `connect-src 'self' ${process.env.UPLOAD_ORIGIN ?? ''}`,
-      'frame-src https://www.youtube.com https://platform.twitter.com',
+      'frame-src https://www.youtube.com https://platform.twitter.com https://www.instagram.com/p/ https://www.instagram.com/reel/',
       'img-src https://opengraph.githubassets.com data: blob:',
     ],
     body: `
@@ -104,6 +104,7 @@ main .cm-line:is(.cm-h1,.cm-h2):not(.cm-first) { padding-top: 1lh; }
 .cm-embed { padding: 0 2px 0 6px; }
 .cm-embed img, .cm-embed iframe { display: block; max-width: 100%; border: 0; border-radius: 6px; box-shadow: 0 0 16px rgb(185 103 255 / .25); }
 .cm-embed img { max-height: 12lh; }
+.cm-embed.is-instagram iframe { width: 540px; color-scheme: normal; }
 .cm-embed:is(.is-youtube, .is-playlist) iframe { width: 100%; aspect-ratio: 16 / 9; }
 .cm-embed iframe.is-vertical { width: auto; height: 18lh; aspect-ratio: 9 / 16; }
 /* Include the widget's margins in the measured height and keep its corners transparent. */

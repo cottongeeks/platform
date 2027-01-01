@@ -29,6 +29,14 @@
 [data-source='github.com'] {
   --icon: url('@primer/octicons/build/svg/mark-github-16.svg');
 }
+[data-source='instagram.com'] {
+  --icon: url('./embeds/instagram.svg');
+}
+/* Keep the icon on the first line when a long permalink wraps. */
+[data-source='instagram.com'] a::before {
+  float: left;
+  margin-top: calc(0.5lh - 0.4em);
+}
 [data-source='x.com'],
 [data-source='twitter.com'] {
   --icon: url('./embeds/x.svg');
@@ -56,8 +64,20 @@
   border: none;
 }
 /* The source link already provides the fallback for a blocked widget. */
+blockquote[data-instgrm-permalink],
 blockquote.twitter-tweet {
   display: none;
+}
+/* A blocked frame otherwise leaves a white border below the link. */
+iframe.instagram-media:not(.instagram-media-rendered) {
+  visibility: hidden;
+}
+/* Instagram sets a 326px minimum and its own margins inline. */
+iframe.instagram-media {
+  width: min(100%, 540px);
+  min-width: 0 !important;
+  margin: 1lh 0 0 !important;
+  color-scheme: normal;
 }
 .twitter-tweet-rendered {
   color-scheme: normal;

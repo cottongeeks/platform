@@ -3,6 +3,7 @@
 
 import { markdownLanguage } from '@codemirror/lang-markdown'
 import { github } from '@cottongeeks/content/embeds/github'
+import { instagram } from '@cottongeeks/content/embeds/instagram'
 import { tweet } from '@cottongeeks/content/embeds/tweet'
 import { youTube, youTubePlaylist } from '@cottongeeks/content/embeds/youtube'
 import { Option } from 'effect'
@@ -33,6 +34,7 @@ export type EmbedTarget =
   | { kind: 'youtube'; id: string; start: number; vertical: boolean }
   | { kind: 'playlist'; list: string }
   | { kind: 'github'; repo: string }
+  | { kind: 'instagram'; permalink: string }
   | { kind: 'x'; id: string }
 
 // Decides how to handle a paste, or returns null to paste as usual.
@@ -163,6 +165,8 @@ export function embedTarget(url: URL): EmbedTarget | null {
   if (Option.isSome(playlist)) return { kind: 'playlist', list: playlist.value }
   const post = tweet.match(url)
   if (Option.isSome(post)) return { kind: 'x', id: post.value.id }
+  const permalink = instagram.match(url)
+  if (Option.isSome(permalink)) return { kind: 'instagram', permalink: permalink.value }
   const repo = github.match(url)
   return Option.isSome(repo) ? { kind: 'github', repo: repo.value } : null
 }

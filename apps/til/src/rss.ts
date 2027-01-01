@@ -5,7 +5,7 @@ export function rssContent(html: string, link: string) {
   const body = parse(html, { blockTextElements: { script: true, style: true } })
   // Keep the original source links instead of browser-only previews.
   for (const preview of body.querySelectorAll(
-    'script, .twitter-tweet, .youtube-embed, .repo, .heading-anchor',
+    'script, .twitter-tweet, .instagram-media, .youtube-embed, .repo, .heading-anchor',
   )) {
     preview.remove()
   }

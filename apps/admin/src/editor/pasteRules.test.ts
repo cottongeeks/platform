@@ -66,6 +66,7 @@ test('standalone TIL embeds paste as bare URLs', () => {
     'https://www.youtube.com/playlist?list=PL123',
     'https://x.com/jack/status/20',
     'https://twitter.com/jack/status/20',
+    'https://www.instagram.com/p/DUk0SS4k_U6/',
     'https://github.com/org/repo',
   ]) {
     assert.deepEqual(plan(` ${text}\n`), { kind: 'block', text })

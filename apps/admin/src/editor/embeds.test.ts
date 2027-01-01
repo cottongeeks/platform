@@ -8,6 +8,7 @@ import { findEmbeds } from './embeds'
 const renderer = await markdownConfig().processor.createRenderer({ syntaxHighlight: false })
 const providers = [
   'https://x.com/jack/status/20?t=AbC_',
+  'https://www.instagram.com/p/DUk0SS4k_U6/',
   'https://youtu.be/dQw4w9WgXcQ?si=AbC',
   'https://www.youtube.com/playlist?list=PL_a-12',
   'https://github.com/org/repo',
@@ -37,6 +38,6 @@ it.each([
   const state = EditorState.create({ doc: note, extensions: markdownLanguage })
   ensureSyntaxTree(state, state.doc.length, 5000)
   const { code } = await renderer.render(note)
-  const published = code.match(/twitter-tweet|youtube-embed|class="repo"/g) ?? []
+  const published = code.match(/twitter-tweet|instagram-media|youtube-embed|class="repo"/g) ?? []
   expect(findEmbeds(state).length).toBe(published.length)
 })

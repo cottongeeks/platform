@@ -3,6 +3,7 @@ import { Array, Option } from 'effect'
 import { defineHastPlugin, type Features } from 'satteri'
 import { bareUrl } from './embeds/bare-url.ts'
 import { github } from './embeds/github.ts'
+import { instagram } from './embeds/instagram.ts'
 import { tweet } from './embeds/tweet.ts'
 import { youTube, youTubePlaylist } from './embeds/youtube.ts'
 import { headingAnchorsPlugin } from './heading-anchors.ts'
@@ -10,7 +11,7 @@ import { mathPlugin } from './math-plugin.ts'
 
 // The article type checker must parse the same syntax as Astro.
 export const markdownFeatures = { math: true } satisfies Features
-const embeds = [youTube, youTubePlaylist, tweet, github]
+const embeds = [youTube, youTubePlaylist, tweet, instagram, github]
 
 // Keep the original link as a fallback. Only a standalone link gets a
 // preview, never a citation in prose, a quote or a list.
