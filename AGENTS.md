@@ -1,5 +1,10 @@
 # Cottongeeks platform
 
+## Documentation
+
+- Keep `README.md` user-friendly. Explain what Cottongeeks offers, where to read articles and notes, and how to use the editor in plain language.
+- Keep technical instructions for agents in `AGENTS.md`, including setup, testing, deployment and maintenance. Update them when workflows change.
+
 ## Work from the repository root
 
 - Use Node.js 24 and npm 11. Run `npm ci` once. Install dependencies in the owning workspace, e.g. `npm install -w apps/website <package>`. Keep one root lockfile and independent TypeScript versions.
