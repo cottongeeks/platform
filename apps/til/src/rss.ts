@@ -1,5 +1,15 @@
 import { parse } from 'node-html-parser'
 
+const timestamp = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC',
+})
+
+export function rssTitle(pubDate: Date) {
+  return timestamp.format(pubDate).replace(',', '').replace(':', '')
+}
+
 export function rssContent(html: string, link: string) {
   // Astro can render links inside <pre>, which the parser otherwise treats as plain text.
   const body = parse(html, { blockTextElements: { script: true, style: true } })
@@ -13,8 +23,5 @@ export function rssContent(html: string, link: string) {
     const key = element.localName === 'img' ? 'src' : 'href'
     element.setAttribute(key, new URL(element.attributes[key], link).href)
   }
-
-  // Notes have no title field. Use the first nonempty line, shortened for feed lists.
-  const line = /^.+/u.exec(body.text.trim())?.[0]
-  return { title: line?.replace(/^(.{120}).+$/u, '$1…'), content: body.innerHTML }
+  return body.innerHTML
 }

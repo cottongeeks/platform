@@ -1,6 +1,6 @@
 import { markdownConfig } from '@cottongeeks/content/markdown'
 import { expect, it } from 'vitest'
-import { rssContent } from './rss'
+import { rssContent, rssTitle } from './rss'
 
 const renderer = await markdownConfig().processor.createRenderer({ syntaxHighlight: false })
 
@@ -17,11 +17,7 @@ it.each([
   expect(html.indexOf(preview)).toBeGreaterThan(link)
   expect(html.indexOf('My <strong>notes</strong>.')).toBeGreaterThan(html.indexOf(preview))
 
-  const { title, content } = rssContent(
-    html,
-    'https://til.cottongeeks.com/archive/2026-12#2026-12-30-1250',
-  )
-  expect(title).toBe('Original')
+  const content = rssContent(html, 'https://til.cottongeeks.com/archive/2026-12#2026-12-30-1250')
   expect(content).toContain(`href="${url}"`)
   expect(content).toContain('My <strong>notes</strong>.')
   expect(content).not.toContain(preview)
@@ -61,14 +57,17 @@ it('keeps trailing punctuation in a provider URL alone in its paragraph', async 
   expect(html).toContain('<a href="https://example.org">https://example.org</a>_')
 })
 
-it('uses plain text for RSS titles and absolute URLs for links and images', () => {
-  const { title, content } = rssContent(
-    `<p>Notes on <em>R&amp;D</em></p>
-    <pre><a href="/archive">Earlier notes</a></pre>
+it('titles RSS items with the publication date and four-digit UTC time', () => {
+  expect(rssTitle(new Date('2026-01-24T14:30Z'))).toBe('24 Jan 2026 1430')
+  expect(rssTitle(new Date('2026-01-01T00:01Z'))).toBe('1 Jan 2026 0001')
+})
+
+it('uses absolute URLs for RSS links and images', () => {
+  const content = rssContent(
+    `<pre><a href="/archive">Earlier notes</a></pre>
     <img src="/_astro/my diagram.webp" alt="Diagram">`,
     'https://til.cottongeeks.com/archive/2026-12#2026-12-30-1250',
   )
-  expect(title).toBe('Notes on R&D')
   expect(content).toContain('href="https://til.cottongeeks.com/archive"')
   expect(content).toContain('src="https://til.cottongeeks.com/_astro/my%20diagram.webp"')
 })
