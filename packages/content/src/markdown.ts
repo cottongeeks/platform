@@ -1,6 +1,7 @@
 import { satteri, type SatteriResolvedOptions } from '@astrojs/markdown-satteri'
 import { Array, Option } from 'effect'
 import { defineHastPlugin, type Features } from 'satteri'
+import { bareUrl } from './embeds/bare-url.ts'
 import { github } from './embeds/github.ts'
 import { tweet } from './embeds/tweet.ts'
 import { youTube, youTubePlaylist } from './embeds/youtube.ts'
@@ -15,13 +16,30 @@ const embeds = [youTube, youTubePlaylist, tweet, github]
 // preview, never a citation in prose, a quote or a list.
 const links = defineHastPlugin({
   name: 'cottongeeks-embeds',
+  // Bare URLs read their paragraph's source.
+  options: { position: true },
   element: {
     filter: ['p'],
     visit(node, ctx) {
-      if (ctx.parent(node)?.type !== 'root' || node.children.length !== 1) return
-      const link = node.children[0]
-      if (link.type !== 'element' || link.tagName !== 'a') return
-      const url = URL.parse(String(link.properties.href))
+      const [link, ...rest] = node.children
+      if (ctx.parent(node)?.type !== 'root' || link?.type !== 'element' || link.tagName !== 'a')
+        return
+      // GFM leaves trailing punctuation, such as the `_` ending some share
+      // tokens, outside a bare link. A provider URL alone in its paragraph
+      // keeps it, as the editor's preview does.
+      const { start, end } = node.position ?? {}
+      const source = start && end ? ctx.source.slice(start.offset, end.offset).trim() : ''
+      const whole = rest.length ? bareUrl(source) : null
+      const keep = whole && embeds.some(embed => Option.isSome(embed.html(whole)))
+      if (rest.length && !keep) return
+      if (keep) {
+        const text = { type: 'text' as const, value: source }
+        const properties = { href: whole.href }
+        ctx.setField(node, 'children', [
+          { type: 'element', tagName: 'a', properties, children: [text] },
+        ])
+      }
+      const url = keep ? whole : URL.parse(String(link.properties.href))
       if (!url || !['https:', 'http:'].includes(url.protocol)) return
       ctx.setProperty(node, 'data-source', url.hostname.replace(/^(www|mobile|m|music)\./, ''))
       const html = Array.findFirst(embeds, provider => provider.html(url))

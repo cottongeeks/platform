@@ -27,6 +27,15 @@ it.each([
   expect(content).not.toContain('<script')
 })
 
+it('keeps trailing punctuation in a provider URL alone in its paragraph', async () => {
+  const { code: html } = await renderer.render(
+    'https://youtu.be/AE4wxt70aUM?si=AbC_\n\nhttps://example.org_',
+  )
+  expect(html).toContain('<a href="https://youtu.be/AE4wxt70aUM?si=AbC_">')
+  expect(html).toContain('youtube.com/embed/AE4wxt70aUM')
+  expect(html).toContain('<a href="https://example.org">https://example.org</a>_')
+})
+
 it('uses plain text for RSS titles and absolute URLs for links and images', () => {
   const { title, content } = rssContent(
     `<p>Notes on <em>R&amp;D</em></p>

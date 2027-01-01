@@ -2,6 +2,7 @@
 import { syntaxTree } from '@codemirror/language'
 import { Prec, StateField, type EditorState, type Range } from '@codemirror/state'
 import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '@codemirror/view'
+import { bareUrl } from '@cottongeeks/content/embeds/bare-url'
 import { images } from './images'
 import { embedTarget, parseHttpUrl, type EmbedTarget } from './pasteRules'
 
@@ -123,7 +124,7 @@ class EmbedWidget extends WidgetType {
 }
 
 // Every embed in the note, with where its Markdown starts and ends.
-function findEmbeds(
+export function findEmbeds(
   state: EditorState,
 ): { from: number; to: number; target: Target; source: string }[] {
   const embeds: { from: number; to: number; target: Target; source: string }[] = []
@@ -134,17 +135,28 @@ function findEmbeds(
       const url = urlNode && state.sliceDoc(urlNode.from, urlNode.to).replace(/^<(.*)>$/, '$1')
       if (!url) return false
       const paragraph = node.node.parent
-      const standalone =
+      const topLevel =
         paragraph?.name === 'Paragraph' &&
         paragraph.parent?.name === 'Document' &&
-        paragraph.from === node.from &&
-        paragraph.to === node.to
-      const parsed = standalone ? parseHttpUrl(url) : null
+        paragraph.from === node.from
+      // A bare URL is the paragraph's whole text, as the public renderer reads
+      // it, even where GFM leaves trailing punctuation out of the link. A link
+      // may have trailing spaces, such as the one a phone keyboard adds after
+      // inserted text; Markdown drops them.
+      const text = topLevel ? state.sliceDoc(node.from, paragraph.to).replace(/[ \t]+$/, '') : ''
+      // An image only previews an attachment.
+      const parsed =
+        node.name === 'URL'
+          ? bareUrl(text)
+          : node.name !== 'Image' && text === state.sliceDoc(node.from, node.to)
+            ? parseHttpUrl(url)
+            : null
       const target: Target | null =
         node.name === 'Image' && url.startsWith('attachment:')
           ? { kind: 'image', name: url.slice('attachment:'.length) }
           : parsed && embedTarget(parsed)
-      if (target) embeds.push({ from: node.from, to: node.to, target, source: url })
+      const to = parsed ? node.from + text.length : node.to
+      if (target) embeds.push({ from: node.from, to, target, source: parsed?.href ?? url })
       return false
     },
   })
