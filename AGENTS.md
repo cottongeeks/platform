@@ -49,8 +49,14 @@
 
 ## Admin
 
-- Keep the Effect server, Effect UI client, `/til` editor and session types in `apps/admin/`. Bundle separately from Astro. Validate `POST /api/til` before invoking [the private backend](services/backend/) via IAM. Keep file naming, image processing and GitHub publishing in the backend.
+- Keep the Effect server, Effect UI client, `/til` toolbar, draft files and session types in `apps/admin/`. Bundle separately from Astro. Validate `POST /api/til` before invoking [the private backend](services/backend/) via IAM. Keep file naming, image processing and GitHub publishing in the backend.
 - The local server defaults to `http://localhost:3000/`. Override `HOST` or `PORT` as needed. Use `DEV_ADMIN_BYPASS=true npm run admin` to test locally without Google. Local saves preview the files with in-memory uploads and no AWS, GitHub or LinkPreview requests. Exclude the bypass and preview from production. Development generates a temporary key on restart if `ADMIN_SESSION_SECRET` is unset; production requires at least 32 characters.
+
+### Shared Markdown editor
+
+- Keep CodeMirror, paste rules, previews and scoped styles in [packages/markdown-editor](packages/markdown-editor/). Admin uses the `cottongeeks` export condition to build from source. Run `npm test -w packages/markdown-editor` and `npm run build -w apps/admin` when changing the editor.
+- To use it outside this repo without publishing to a registry, run `npm pack -w packages/markdown-editor`. Copy the tarball into the consuming app's `vendor/` and install it there with `npm install ./vendor/cottongeeks-markdown-editor-<version>.tgz`. Bump the package version for each replacement. The tarball includes the provider matchers, ESM, types and CSS. Do not commit it here.
+- Import `createEditor` from `@cottongeeks/markdown-editor` and load `@cottongeeks/markdown-editor/style.css`. Follow the [TIL adapter](apps/admin/src/editor/editor.ts) for the callbacks. Each app owns title lookup, image destinations, trusted preview URLs and saving. Keep staged files for undo, reset only when replacing the document and call `destroy()` on unmount. Review the [embed origins](apps/admin/src/editor/page.ts) before enabling previews in a private app.
 
 ### Google sign-in and sessions
 

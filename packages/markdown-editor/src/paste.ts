@@ -2,7 +2,7 @@ import { syntaxTree } from '@codemirror/language'
 import { StateEffect, StateField, type EditorState } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import { embeds } from './embeds'
-import { images as pendingImages, request } from './images'
+import { host } from './host'
 import { asBlock, markdownLink, planPaste } from './pasteRules'
 
 // Inside these, a paste stays exactly as copied. Code blocks and HTML blocks
@@ -22,15 +22,11 @@ function inRawText(state: EditorState, pos: number): boolean {
   }
 }
 
-// Ctrl+Shift+V (Cmd+Shift+V, or Safari's Cmd+Option+Shift+V, on a Mac) pastes
-// plain text with none of the rules.
-let plainPaste = false
-
 function handlePaste(event: ClipboardEvent, view: EditorView): boolean {
   const { state } = view
   const { from, to } = state.selection.main
   const data = event.clipboardData
-  if (plainPaste || !data || state.selection.ranges.length > 1 || inRawText(state, from)) {
+  if (!data || state.selection.ranges.length > 1 || inRawText(state, from)) {
     return false
   }
 
@@ -57,25 +53,25 @@ function handlePaste(event: ClipboardEvent, view: EditorView): boolean {
     plan.kind === 'inline'
       ? plan.text
       : asBlock(state.sliceDoc(0, from), state.sliceDoc(to), plan.text)
+  // The host must see the pending lookup together with the pasted link.
+  const url = plan.kind === 'inline' && plan.titleUrl
+  const marker = url && Decoration.widget({ widget: new LoadingTitle() })
   view.dispatch({
     changes: { from, to, insert },
+    effects: marker ? showLoading.of({ marker, at: from + 1 }) : [],
     selection: { anchor: from + insert.length },
     scrollIntoView: true,
     userEvent: 'input.paste',
   })
-  if (plan.kind === 'inline' && plan.titleUrl) fillLinkTitle(view, from, insert, plan.titleUrl)
+  if (url && marker) void fillLinkTitle(view, marker, insert, url)
   return true
 }
 
-// Only the draft uses temporary IDs. The Lambda chooses the final paths.
 export function attachFiles(view: EditorView, files: File[], from: number, to: number) {
   const { state } = view
-  const embeds: string[] = []
-  for (const file of files) {
-    const id = crypto.randomUUID()
-    state.facet(pendingImages).set(id, file)
-    embeds.push(`![](attachment:${id})`)
-  }
+  const markdown = state.doc.toString()
+  const options = state.facet(host)
+  const embeds = files.map(file => `!${markdownLink('', options.stageImage(file, markdown))}`)
   const insert = asBlock(state.sliceDoc(0, from), state.sliceDoc(to), embeds.join('\n\n'))
   view.dispatch({
     changes: { from, to, insert },
@@ -116,45 +112,48 @@ export const loadingTitles = StateField.define<DecorationSet>({
   provide: field => EditorView.decorations.from(field),
 })
 
-// Fills the empty text of the [](url) pasted at `from` with the page's title,
-// unless the link was edited or removed in the meantime.
-function fillLinkTitle(view: EditorView, from: number, link: string, url: string) {
-  const marker = Decoration.widget({ widget: new LoadingTitle() })
-  view.dispatch({ effects: showLoading.of({ marker, at: from + 1 }) })
-
-  const finish = (title: string) => {
-    if (!view.dom.isConnected) return
-    let at = -1
-    for (const cursor = view.state.field(loadingTitles).iter(); cursor.value; cursor.next()) {
-      if (cursor.value === marker) at = cursor.from - 1
-    }
-    const intact = at >= 0 && view.state.sliceDoc(at, at + link.length) === link
+// Only fill the link if its marker and original text survived subsequent edits.
+async function fillLinkTitle(view: EditorView, marker: Decoration, link: string, url: string) {
+  let title: string
+  try {
+    const result = await view.state.facet(host).linkTitle(url)
+    title = result.trim().replace(/\s+/g, ' ').replaceAll('<', '&lt;') || url
+  } catch {
+    title = url
+  }
+  if (!view.dom.parentNode) return
+  for (const cursor = view.state.field(loadingTitles).iter(); cursor.value; cursor.next()) {
+    if (cursor.value !== marker) continue
+    const from = cursor.from - 1
+    const to = from + link.length
+    const intact = from >= 0 && view.state.sliceDoc(from, to) === link
     view.dispatch({
-      changes:
-        title && intact ? { from: at, to: at + link.length, insert: markdownLink(title, url) } : [],
+      changes: intact ? { from, to, insert: markdownLink(title, url) } : [],
       effects: hideLoading.of(marker),
     })
+    return
   }
-  void request({ action: 'linkTitle', url }).then(
-    result =>
-      finish(
-        ('title' in result && result.title.trim().replace(/\s+/g, ' ').replaceAll('<', '&lt;')) ||
-          url,
-      ),
-    () => finish(url),
-  )
 }
 
-export const pasteHandling = [
-  EditorView.domEventHandlers({
-    keydown(event) {
-      plainPaste = (event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyV'
-    },
-    keyup() {
-      plainPaste = false
-    },
-    paste: handlePaste,
-  }),
-  loadingTitles,
-  embeds,
-]
+export function pasteHandling() {
+  // Ctrl+Shift+V (Cmd+Shift+V on a Mac) bypasses the rules in this editor only.
+  let plainPaste = false
+  return [
+    EditorView.domEventHandlers({
+      keydown(event) {
+        plainPaste = (event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyV'
+      },
+      keyup() {
+        plainPaste = false
+      },
+      blur() {
+        plainPaste = false
+      },
+      paste(event, view) {
+        return !plainPaste && handlePaste(event, view)
+      },
+    }),
+    loadingTitles,
+    embeds,
+  ]
+}

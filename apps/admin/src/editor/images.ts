@@ -1,4 +1,3 @@
-import { Facet } from '@codemirror/state'
 import {
   BackendResponse,
   imageRefs,
@@ -7,11 +6,6 @@ import {
 } from '@cottongeeks/backend/contract'
 import { Schema } from 'effect'
 import { tilUrl } from '../contract.ts'
-
-// Scope files to one editor, including undo history, until publication or sign-out.
-export const images = Facet.define<Map<string, File>, Map<string, File>>({
-  combine: values => values[0],
-})
 
 export async function request(body: BackendRequest) {
   const response = await fetch(tilUrl, {

@@ -1,0 +1,44 @@
+{
+  "name": "@cottongeeks/markdown-editor",
+  "version": "0.1.1",
+  "private": true,
+  "files": [
+    "dist/index.js",
+    "dist/src/index.d.ts",
+    "style.css"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "cottongeeks": "./src/index.ts",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./style.css": "./style.css"
+  },
+  "scripts": {
+    "build": "tsc && node scripts/build.ts",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5",
+    "turndown": "^7.2.5"
+  },
+  "devDependencies": {
+    "@cottongeeks/content": "*",
+    "@types/node": "^26.6.12",
+    "@types/turndown": "^5.0.6",
+    "effect": "^4.2.3",
+    "jsdom": "^31.3.0",
+    "rolldown": "^1.6.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

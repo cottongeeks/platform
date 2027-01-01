@@ -185,7 +185,7 @@ function linkDestination(url: string): string {
     if (char === '(') depth++
     else if (char === ')' && --depth < 0) break
   }
-  return depth === 0 ? safe : `<${safe}>`
+  return depth === 0 && !/\s/.test(safe) ? safe : `<${safe}>`
 }
 
 // Quotes every line as is with `marker`. Blank lines become the bare marker so

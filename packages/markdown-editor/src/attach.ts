@@ -17,12 +17,12 @@ function filePicker() {
       constructor(view: EditorView) {
         Object.assign(this.input, { type: 'file', accept: 'image/*', multiple: true })
         this.input.hidden = true
-        this.input.addEventListener('change', () => {
+        this.input.onchange = () => {
           const files = Array.from(this.input.files ?? []).filter(isImage)
           this.input.value = ''
           if (files.length) attachFiles(view, files, this.at, this.at)
           view.focus()
-        })
+        }
         view.dom.append(this.input)
       }
 
@@ -36,6 +36,8 @@ function filePicker() {
       }
 
       destroy() {
+        // A native picker can finish after the editor has moved to a new draft.
+        this.input.onchange = null
         this.input.remove()
       }
     },

@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { zipSync } from 'fflate'
 import { build } from 'rolldown'
 
@@ -13,6 +13,16 @@ for (const [platform, input, entryFileNames] of [
   const { output } = await build({
     input,
     platform,
+    resolve: { conditionNames: ['cottongeeks', platform, 'import'] },
+    plugins: [
+      {
+        name: 'inline-css',
+        async load(id) {
+          if (id.endsWith('.css?raw'))
+            return { code: await readFile(id.slice(0, -4), 'utf8'), moduleType: 'text' }
+        },
+      },
+    ],
     external: ['@cottongeeks/backend/preview'],
     write: dev,
     transform: { define: { 'import.meta.env.DEV': String(dev) } },

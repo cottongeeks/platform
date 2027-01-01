@@ -4,10 +4,10 @@ import { Prec, StateField, type EditorState, type Range } from '@codemirror/stat
 import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '@codemirror/view'
 import { bareUrl } from '@cottongeeks/content/embeds/bare-url'
 import { Option, Schema } from 'effect'
-import { images } from './images'
+import { host } from './host'
 import { embedTarget, parseHttpUrl, type EmbedTarget } from './pasteRules'
 
-type Target = EmbedTarget | { kind: 'image'; name: string }
+type Target = EmbedTarget | { kind: 'image'; preview: Blob | string | null }
 
 // Use only the height from Instagram's frame, without running embed.js in admin.
 const instagramSize = Schema.decodeUnknownOption(
@@ -56,15 +56,20 @@ async function renderPost(id: string, box: HTMLElement) {
   }
 }
 
-function render(target: Target, box: HTMLElement, state: EditorState) {
+function render(target: Target, box: HTMLElement) {
   switch (target.kind) {
     case 'image': {
-      const file = state.facet(images).get(target.name)
-      if (!file) return box.replaceChildren('Missing image. Attach it again.')
+      if (target.preview === null) return box.replaceChildren('Missing image. Attach it again.')
       const image = box.appendChild(document.createElement('img'))
       image.alt = 'Attached image'
-      image.src = URL.createObjectURL(file)
-      return () => URL.revokeObjectURL(image.src)
+      image.onerror = () => box.replaceChildren('Could not preview image. Try another file.')
+      if (typeof target.preview === 'string') {
+        image.src = target.preview
+        return
+      }
+      const url = URL.createObjectURL(target.preview)
+      image.src = url
+      return () => URL.revokeObjectURL(url)
     }
     case 'github': {
       const image = box.appendChild(document.createElement('img'))
@@ -128,7 +133,11 @@ class EmbedWidget extends WidgetType {
 
   // The same source keeps its DOM, so a playing video survives edits elsewhere.
   override eq(other: EmbedWidget) {
-    return other.source === this.source
+    if (other.source !== this.source || other.target.kind !== this.target.kind) return false
+    return (
+      this.target.kind !== 'image' ||
+      (other.target.kind === 'image' && other.target.preview === this.target.preview)
+    )
   }
 
   toDOM(view: EditorView) {
@@ -142,7 +151,7 @@ class EmbedWidget extends WidgetType {
       view.requestMeasure()
     })
     observer.observe(box)
-    const dispose = render(this.target, box, view.state)
+    const dispose = render(this.target, box)
     outer.cleanup = () => {
       observer.disconnect()
       dispose?.()
@@ -171,6 +180,18 @@ export function findEmbeds(
       const urlNode = node.name === 'URL' ? node : node.node.getChild('URL')
       const url = urlNode && state.sliceDoc(urlNode.from, urlNode.to).replace(/^<(.*)>$/, '$1')
       if (!url) return false
+      if (node.name === 'Image') {
+        const preview = state.facet(host)?.resolveImage(url)
+        if (preview !== undefined) {
+          embeds.push({
+            from: node.from,
+            to: node.to,
+            target: { kind: 'image', preview },
+            source: url,
+          })
+        }
+        return false
+      }
       const paragraph = node.node.parent
       const topLevel =
         paragraph?.name === 'Paragraph' &&
@@ -181,19 +202,16 @@ export function findEmbeds(
       // may have trailing spaces, such as the one a phone keyboard adds after
       // inserted text; Markdown drops them.
       const text = topLevel ? state.sliceDoc(node.from, paragraph.to).replace(/[ \t]+$/, '') : ''
-      // An image only previews an attachment.
       const parsed =
         node.name === 'URL'
           ? bareUrl(text)
-          : node.name !== 'Image' && text === state.sliceDoc(node.from, node.to)
+          : text === state.sliceDoc(node.from, node.to)
             ? parseHttpUrl(url)
             : null
-      const target: Target | null =
-        node.name === 'Image' && url.startsWith('attachment:')
-          ? { kind: 'image', name: url.slice('attachment:'.length) }
-          : parsed && embedTarget(parsed)
-      const to = parsed ? node.from + text.length : node.to
-      if (target) embeds.push({ from: node.from, to, target, source: parsed?.href ?? url })
+      if (!parsed) return false
+      const target = embedTarget(parsed)
+      if (target)
+        embeds.push({ from: node.from, to: node.from + text.length, target, source: parsed.href })
       return false
     },
   })

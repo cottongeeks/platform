@@ -2,6 +2,7 @@
   "compilerOptions": {
     "target": "ESNext",
     "module": "Preserve",
+    "customConditions": ["cottongeeks"],
     "types": ["node", "vite/client"],
     "strict": true,
     "exactOptionalPropertyTypes": true,

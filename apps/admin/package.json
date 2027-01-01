@@ -11,22 +11,14 @@
   "dependencies": {
     "@aws-sdk/client-lambda": "^3.1200.0",
     "@aws-sdk/client-ssm": "^3.1200.0",
-    "@codemirror/commands": "^6.11.2",
-    "@codemirror/lang-markdown": "^6.5.3",
-    "@codemirror/language": "^6.13.1",
-    "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.5",
     "@cottongeeks/backend": "*",
-    "@cottongeeks/content": "*",
+    "@cottongeeks/markdown-editor": "*",
     "@effect/platform-node": "^4.2.3",
-    "@lezer/highlight": "^1.2.5",
     "effect": "^4.2.3",
-    "jose": "^6.3.1",
-    "turndown": "^7.2.5"
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@types/turndown": "^5.0.6",
     "fflate": "^0.8.4",
     "rolldown": "^1.6.0",
     "typescript": "^7.1.2",
