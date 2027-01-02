@@ -6,7 +6,6 @@
 
 .entry h2 a:not(:hover) {
   color: var(--secondary);
-  text-decoration: none;
 }
 
 .entry p {

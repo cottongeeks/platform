@@ -46,8 +46,10 @@ time span {
   color: var(--muted);
 }
 
-.prose a {
-  text-decoration-color: var(--accent);
+.prose a:hover,
+.months a:hover,
+.site-footer a:hover {
+  color: var(--secondary);
 }
 
 .months {
@@ -66,10 +68,6 @@ time span {
   align-items: center;
   gap: 1.5ch;
   padding-block: 0.75lh;
-}
-
-.months a:not(:hover) {
-  text-decoration: none;
 }
 
 .months span,

@@ -25,6 +25,7 @@ img {
   width: 20ch;
   /* Reserve the wordmark's viewBox before the SVG loads. */
   aspect-ratio: 673.0341 / 123.5958;
+  margin-inline: auto;
   margin-bottom: 1.5lh;
 }
 
@@ -35,11 +36,18 @@ p + p {
 nav {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5lh 2ch;
+  align-items: start;
+  gap: 0.5lh 1ch;
   border-top: 1px solid #424559;
-  margin-top: 1.5lh;
-  padding-top: 1lh;
+  margin-top: 0.5lh;
+  padding-top: 0.5lh;
+}
+
+nav div {
+  display: grid;
+  justify-items: end;
+  margin-left: auto;
+  row-gap: 0.5lh;
 }
 
 #grid {
