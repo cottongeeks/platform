@@ -81,14 +81,21 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       id-token: write
     env:
       BUCKET: ${{ needs.compare-infra.outputs.production_bucket }}
     steps:
+      - &site-checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - uses: actions/download-artifact@v8
         with:
           name: website
-          path: dist
+          path: apps/website/dist
 
       - &site-credentials
         uses: aws-actions/configure-aws-credentials@v6
@@ -101,12 +108,10 @@ jobs:
               {"Effect":"Allow","Action":["s3:PutObject","s3:DeleteObject"],"Resource":"arn:aws:s3:::${{ env.BUCKET }}/*"}
             ]}
 
-      # Cached pages still point to their original hashed assets.
-      - name: Upload assets before publishing pages
-        run: aws s3 sync dist/_astro/ "s3://$BUCKET/_astro/"
-
-      - name: Publish pages and remove obsolete pages
-        run: aws s3 sync dist/ "s3://$BUCKET/" --exclude '_astro/*' --delete
+      - name: Publish only changed website builds from current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/publish-site.sh website
 
   deploy-til:
     needs: [checks, compare-infra]
@@ -118,10 +123,7 @@ jobs:
     env:
       BUCKET: ${{ needs.compare-infra.outputs.til_bucket }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github/scripts
-          persist-credentials: false
+      - *site-checkout
 
       - uses: actions/download-artifact@v8
         with:
@@ -133,7 +135,7 @@ jobs:
       - name: Publish only changed TIL builds from current main
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/publish-til.sh
+        run: bash .github/scripts/publish-site.sh til
 
   compare-infra:
     needs: checks
