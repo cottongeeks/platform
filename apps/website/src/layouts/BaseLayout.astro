@@ -4,9 +4,10 @@ import Nav from '../components/Nav.astro'
 
 interface Props {
   title: string
+  illustrated?: boolean
 }
 
-const { title } = Astro.props
+const { title, illustrated } = Astro.props
 
 const currentYear = new Date().getFullYear()
 const copyrightYear = currentYear === 2025 ? '2025' : `2025-${currentYear}`
@@ -29,7 +30,7 @@ const copyrightYear = currentYear === 2025 ? '2025' : `2025-${currentYear}`
   <body class="page">
     <Nav />
     <main>
-      <header class="masthead">
+      <header class:list={['masthead', { illustrated }]}>
         <h1>{title}</h1>
         <slot name="metadata" />
       </header>

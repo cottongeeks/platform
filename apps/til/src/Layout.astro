@@ -1,19 +1,17 @@
 ---
+import { websiteOrigin } from '@cottongeeks/content'
 import Rss from '@primer/octicons/build/svg/rss-16.svg'
 import './styles.css'
 import { notes } from './notes'
 
 interface Props {
   title: string
-  count?: number
 }
 
-const { title, count } = Astro.props
+const { title } = Astro.props
 // Astro includes the output filename in the URL of a static file build.
 const path = Astro.url.pathname.replace(/(?:index)?\.html$/, '')
-const latest = path === '/'
-const notFound = path === '/404'
-const first = notes.at(-1)
+const monthly = path.startsWith('/archive/')
 ---
 
 <!doctype html>
@@ -34,39 +32,31 @@ const first = notes.at(-1)
   </head>
   <body class="page">
     <header class="site-bar">
-      <a href="/">
-        <img src="/flower.svg" width="28" height="28" alt="" />
-        cottongeeks
-      </a>
+      {monthly ? (
+        <a class="back" href="/archive" aria-label="Back to archive">
+          ←
+        </a>
+      ) : (
+        <a href={websiteOrigin}>
+          cottongeeks <span aria-hidden="true">&lt;/&gt;</span>
+        </a>
+      )}
       <nav aria-label="Main">
-        <a href="/" aria-current={latest ? 'page' : undefined}>
-          Latest
-        </a>
-        <a
-          href="/archive"
-          aria-current={latest || notFound ? undefined : count ? 'location' : 'page'}
-        >
-          Archive
-        </a>
+        {path === '/' && <a href="/archive">Archive</a>}
+        {path === '/archive' && <a href="/">Latest</a>}
         <a href="/rss.xml" target="_blank" rel="noopener noreferrer" aria-label="RSS feed">
           <Rss width="1em" height="1em" fill="currentColor" aria-hidden="true" />
         </a>
       </nav>
     </header>
     <main>
-      <header class="masthead">
+      <header class="masthead illustrated">
         <h1>{title}</h1>
-        {first && !notFound && (
-          <p>
-            {count ?? notes.length} {(count ?? notes.length) === 1 ? 'entry' : 'entries'}
-            {count === undefined && ` since ${first.month}`}
-          </p>
-        )}
       </header>
-      {first || notFound ? <slot /> : <p class="empty">No entries yet.</p>}
+      {notes.length || path === '/404' ? <slot /> : <p class="empty">No entries yet.</p>}
     </main>
     <footer class="site-footer">
-      <a href="https://www.cottongeeks.com">cottongeeks.com ↗</a>
+      <a href={websiteOrigin}>cottongeeks.com ↗</a>
     </footer>
   </body>
 </html>

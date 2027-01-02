@@ -1,18 +1,7 @@
 @import '@cottongeeks/design';
 
-.site-bar span {
-  color: var(--accent);
-}
-
-.site-bar .back {
-  min-width: 1.5rlh;
-  font-size: 1.5rem;
-  line-height: 1rlh;
-}
-
-/* The larger title already has more space inside its line than the site bar. */
-.masthead {
-  padding-block: 0.75rlh;
+.illustrated {
+  background-image: url('/fuji.svg');
 }
 
 .entry h2 a:not(:hover) {

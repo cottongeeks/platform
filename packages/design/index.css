@@ -84,13 +84,26 @@ a:hover {
   min-height: 1rlh;
 }
 
-.site-bar a[aria-current] {
-  color: var(--ink);
-  font-weight: bold;
+.site-bar span {
+  color: var(--accent);
 }
 
+.site-bar .back {
+  min-width: 1.5rlh;
+  font-size: 1.5rem;
+  line-height: 1rlh;
+}
+
+/* The larger title already has more space inside its line than the site bar. */
 .masthead {
-  padding-block: 1.5lh;
+  padding-block: 0.75rlh;
+}
+
+.masthead.illustrated {
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: 29% 90%;
+  padding-right: 30%;
 }
 
 h1 {
@@ -107,7 +120,7 @@ h1::before {
   text-wrap: balance;
 }
 
-.masthead :is(time, p),
+.masthead time,
 .entry > time,
 .site-footer {
   color: var(--muted);
@@ -137,13 +150,14 @@ h1::before {
     gap: 1.25ch;
   }
 
-  .masthead {
-    padding-block: 1lh;
-  }
-
   .masthead h1 {
     font-size: 1.2rem;
     line-height: 1.5rlh;
+  }
+
+  /* Keep both index titles on one line beside the artwork on small screens. */
+  .illustrated h1 {
+    font-size: clamp(1rem, 5.25vw, 1.2rem);
   }
 
   .entry {

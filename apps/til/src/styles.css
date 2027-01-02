@@ -15,13 +15,8 @@
   --source-color: var(--secondary);
 }
 
-.masthead {
-  background: url('/plum.svg') no-repeat right center / min(29%, 21ch) auto;
-  padding-right: 30%;
-}
-
-.masthead p {
-  text-wrap: balance;
+.illustrated {
+  background-image: url('/plum.svg');
 }
 
 .masthead h1 {
@@ -33,7 +28,6 @@
   color: var(--accent);
 }
 
-.masthead p,
 .entry > time,
 .months span,
 .all,

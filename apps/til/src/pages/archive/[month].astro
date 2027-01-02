@@ -14,7 +14,7 @@ type Props = InferGetStaticPropsType<typeof getStaticPaths>
 const { month, newer, older } = Astro.props
 ---
 
-<Layout title={month.title} count={month.entries.length}>
+<Layout title={month.title}>
   <Feed entries={month.entries} />
   <nav class="adjacent" aria-label="Adjacent months">
     {newer && <a href={newer.path}>← {newer.title}</a>}
