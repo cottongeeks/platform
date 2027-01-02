@@ -66,7 +66,7 @@ fi
 # The Web Function must be able to fetch the exact ZIP before creating a revision.
 deploy CottongeeksAdminCode
 bucket=$(aws cloudformation describe-stacks --stack-name CottongeeksAdminCode \
-  --query 'Stacks[0].Outputs[?OutputKey==`BucketName`].OutputValue | [0]' --output text)
+  --query "Stacks[0].Outputs[?OutputKey=='BucketName'].OutputValue | [0]" --output text)
 upload() {
   local version
   version=$(aws s3api put-object --bucket "$bucket" --key "${1##*/}" --body "$1" \
@@ -80,7 +80,34 @@ upload() {
 version=$(upload ../apps/admin/dist/admin.zip)
 backend=$(upload ../services/backend/dist/backend.zip)
 if [[ ${1:-} == --admin ]]; then
-  exec cdk deploy --app cdk.out CottongeeksAdmin --exclusively --require-approval never \
+  cdk deploy --app cdk.out CottongeeksAdmin --exclusively --require-approval never \
     --parameters "AdminCodeVersion=$version" --parameters "BackendCodeVersion=$backend" --parameters "DeploymentHash=$admin_digest"
+else
+  deploy CottongeeksAdmin --parameter-overrides "AdminCodeVersion=$version" "BackendCodeVersion=$backend" "DeploymentHash=$admin_digest"
 fi
-deploy CottongeeksAdmin --parameter-overrides "AdminCodeVersion=$version" "BackendCodeVersion=$backend" "DeploymentHash=$admin_digest"
+
+# Only retire packages after CloudFormation has switched both pins. Scan newest
+# first up to the last cleanup, then tag oldest first so a retry fills any gaps.
+retire_versions() {
+  local key=$1 deployed=$2 versions id tags i
+  local -a pending=()
+  versions=$(aws s3api list-object-versions --bucket "$bucket" --prefix "$key" --output json | \
+    jq -r --arg key "$key" --arg deployed "$deployed" '
+      .Versions[] | select(.Key == $key and .IsLatest == false and .VersionId != $deployed) | .VersionId')
+  while read -r id; do
+    [[ -n $id ]] || continue
+    tags=$(aws s3api get-object-tagging --bucket "$bucket" --key "$key" --version-id "$id" --output json)
+    if jq -e '.TagSet | any(.Key == "retired" and .Value == "true")' <<< "$tags" >/dev/null; then
+      break
+    fi
+    # PutObjectTagging replaces the entire tag set. Preserve unrelated tags.
+    pending+=("$(jq -c --arg id "$id" '{VersionId: $id, Tagging: {
+      TagSet: (.TagSet | map(select(.Key != "retired")) + [{Key: "retired", Value: "true"}])
+    }}' <<< "$tags")")
+  done <<< "$versions"
+  for ((i=${#pending[@]}-1; i>=0; i--)); do
+    aws s3api put-object-tagging --bucket "$bucket" --key "$key" --cli-input-json "${pending[i]}" >/dev/null
+  done
+}
+retire_versions admin.zip "$version"
+retire_versions backend.zip "$backend"

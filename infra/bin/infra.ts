@@ -2,6 +2,7 @@ import {
   App,
   BootstraplessSynthesizer,
   CfnOutput,
+  Duration,
   LegacyStackSynthesizer,
   Stack,
 } from 'aws-cdk-lib'
@@ -20,6 +21,15 @@ const adminBucket = new s3.Bucket(code, 'Packages', {
   versioned: true,
   blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
   enforceSSL: true,
+  // A failed release can make a live version noncurrent. Only successful
+  // deployments mark older packages as safe for lifecycle expiration.
+  lifecycleRules: [
+    {
+      tagFilters: { retired: 'true' },
+      noncurrentVersionExpiration: Duration.days(30),
+      noncurrentVersionsToRetain: 3,
+    },
+  ],
 })
 new CfnOutput(code, 'BucketName', { value: adminBucket.bucketName })
 

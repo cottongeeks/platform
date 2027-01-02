@@ -75,15 +75,16 @@
 
 ### Releases from main
 
-- Use [CI](.github/workflows/ci.yml) on `main` after the first deployment. To retry, [run CI manually](https://github.com/cottongeeks/platform/actions/workflows/ci.yml) on `main`. Publish the tested builds. The [TIL script](.github/scripts/publish-til.sh) compares output paths and bytes, including shared CSS and renderer changes, against the last successful `_deploy/` marker. Skip writes for unchanged builds.
+- Use [CI](.github/workflows/ci.yml) on `main` after the first deployment. To retry, [run CI manually](https://github.com/cottongeeks/platform/actions/workflows/ci.yml) on `main`. The [publisher](.github/scripts/publish-site.sh) compares each tested build’s paths and bytes with the `_deploy/` marker in its site bucket. Remove that marker before any manual repair so CI won’t skip a needed sync.
 - Keep [infrastructure deployments](.github/workflows/infrastructure.yml) serialized. Skip superseded commits and [recheck digests](infra/bin/deploy.sh) before deploying only changed stacks. Compare each static template independently. The admin digest covers both admin templates and both reproducible Lambda ZIPs.
+- Roll back admin by redeploying the desired build as new ZIP versions. Never pin a version tagged `retired=true`. Only tag old versions after a successful release. S3 expires tagged versions after 30 days noncurrent, keeping the three newest noncurrent versions of each ZIP. The next successful admin release resumes interrupted tagging.
 - Reuse `CottongeeksInfrastructure` via GitHub OIDC on `main` for every deployment. Keep runtime roles separate. Restrict comparison to describing the three site stacks and each publishing session to listing, writing and deleting in its own bucket via IAM session policies. Only the infrastructure job gets the full deployment policy.
 
 ### First deployment and CI permissions
 
 - Deploy each new site once with CDK from an authorized orb using operator credentials while CI is idle. No bootstrap is needed. Run the CI checks, inspect synthesized templates, then publish and verify the first build before shipping its workflow.
-- For `www`, run `npm run deploy:production -w infra` to create `CottongeeksProduction`. Publish `apps/website/dist/` to its `ProductionBucket` output using the CI sync steps.
-- For TIL, run `npm run deploy:til -w infra` to create `CottongeeksTil`. Export its `ProductionBucket` output as `BUCKET` and run `bash .github/scripts/publish-til.sh`. Verify the homepage and a monthly archive over HTTPS.
+- For `www`, run `npm run deploy:production -w infra` to create `CottongeeksProduction`. Export its `ProductionBucket` output as `BUCKET` and run `bash .github/scripts/publish-site.sh website`.
+- For TIL, run `npm run deploy:til -w infra` to create `CottongeeksTil`. Export its `ProductionBucket` output as `BUCKET` and run `bash .github/scripts/publish-site.sh til`. Verify the homepage and a monthly archive over HTTPS.
 - Before deploying admin, register the Google origin, provision `/cottongeeks/admin/session-secret` as a standard SSM `SecureString` with `aws/ssm`, and deploy `CottongeeksAdminSessionRead` via the operator stack. Rotation invalidates sessions as each process refreshes its 60-second cache.
 - Provision `/cottongeeks/backend/github-private-key` (PEM) and `/cottongeeks/backend/linkpreview-api-key` separately. Only the private backend reads these keys.
 - For publishing, install `cottongeeks-admin-bot` on `cottongeeks/platform` only, with read/write Contents. Grant the app an `Always allow` bypass on `require-ci` so one fast-forward commit to `main` triggers CI. Keep paths server-generated and never force the update. Set the public GitHub App and installation IDs in the backend Lambda environment in CDK.
