@@ -4,16 +4,16 @@ import Rss from '@primer/octicons/build/svg/rss-16.svg'
 ---
 
 <header class="site-bar">
-  <a href="/">
-    cottongeeks <span aria-hidden="true">&lt;/&gt;</span>
-  </a>
-  <nav aria-label="Main">
-    <a
-      href="/articles"
-      aria-current={Astro.url.pathname.startsWith('/articles') ? 'location' : undefined}
-    >
-      Articles
+  {Astro.url.pathname.startsWith('/articles/') ? (
+    <a class="back" href="/articles" aria-label="Back to articles">
+      ←
     </a>
+  ) : (
+    <a href="/">
+      cottongeeks <span aria-hidden="true">&lt;/&gt;</span>
+    </a>
+  )}
+  <nav aria-label="Main">
     <a
       href="https://github.com/cottongeeks"
       target="_blank"
